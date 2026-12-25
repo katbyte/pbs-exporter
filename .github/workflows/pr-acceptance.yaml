@@ -1,0 +1,40 @@
+---
+name: acceptance
+on:
+  push:
+    branches: [ 'main' ]
+  pull_request:
+    types: ['opened', 'synchronize']
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'vendor/**'
+      - 'makefile'
+      - 'acceptance/**'
+      - 'testpbs/**'
+      - '.scripts/testpbs.sh'
+      - '.github/workflows/pr-acceptance.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # the one place the page is held to what a real backup server says, not to saved answers: the server is built in Docker from Proxmox's own
+  # packages, filled with made-up backups, and the program is run against it with the read-only token the README gives
+  acceptance:
+    name: acceptance (against a real backup server in Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ./.go-version
+
+      # make owns the server's life, so CI runs exactly what a developer runs
+      - name: Run the live suite
+        run: make testacc

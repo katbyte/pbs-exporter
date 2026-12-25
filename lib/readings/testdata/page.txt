@@ -1,0 +1,261 @@
+# HELP pbs_datastore_available_bytes How much of the storage each datastore is on is free.
+# TYPE pbs_datastore_available_bytes gauge
+pbs_datastore_available_bytes{datastore="archive"} 1.099511627776e+12
+pbs_datastore_available_bytes{datastore="backups"} 1.5393162788864e+13
+# HELP pbs_datastore_full_timestamp_seconds When the server expects each datastore to be full, from how it filled over the last month, in seconds since 1970. Only while it is filling.
+# TYPE pbs_datastore_full_timestamp_seconds gauge
+pbs_datastore_full_timestamp_seconds{datastore="backups"} 9.812448e+08
+# HELP pbs_datastore_gc_bad_chunks Chunks of each datastore a verify found damaged that were still there after the last garbage collection.
+# TYPE pbs_datastore_gc_bad_chunks gauge
+pbs_datastore_gc_bad_chunks{datastore="backups"} 2
+# HELP pbs_datastore_gc_disk_bytes What each datastore's chunks took on disk when garbage collection last ran.
+# TYPE pbs_datastore_gc_disk_bytes gauge
+pbs_datastore_gc_disk_bytes{datastore="backups"} 2.199023255552e+12
+# HELP pbs_datastore_gc_disk_chunks How many chunks each datastore held when garbage collection last ran.
+# TYPE pbs_datastore_gc_disk_chunks gauge
+pbs_datastore_gc_disk_chunks{datastore="backups"} 1.650211e+06
+# HELP pbs_datastore_gc_index_bytes What each datastore's backups would have taken if each were kept whole, when garbage collection last ran: over gc_disk_bytes, how many times over sharing chunks saves.
+# TYPE pbs_datastore_gc_index_bytes gauge
+pbs_datastore_gc_index_bytes{datastore="backups"} 3.4084860461056e+13
+# HELP pbs_datastore_gc_pending_bytes What the next garbage collection of each datastore will give back, held until no backup still being written can need it.
+# TYPE pbs_datastore_gc_pending_bytes gauge
+pbs_datastore_gc_pending_bytes{datastore="backups"} 3.221225472e+09
+# HELP pbs_datastore_gc_removed_bytes What the last garbage collection of each datastore gave back.
+# TYPE pbs_datastore_gc_removed_bytes gauge
+pbs_datastore_gc_removed_bytes{datastore="backups"} 5.1539607552e+10
+# HELP pbs_datastore_groups Backup groups in each datastore, every namespace counted, by type: vm, ct or host.
+# TYPE pbs_datastore_groups gauge
+pbs_datastore_groups{datastore="archive",type="ct"} 0
+pbs_datastore_groups{datastore="archive",type="host"} 0
+pbs_datastore_groups{datastore="archive",type="vm"} 1
+pbs_datastore_groups{datastore="backups",type="ct"} 1
+pbs_datastore_groups{datastore="backups",type="host"} 0
+pbs_datastore_groups{datastore="backups",type="vm"} 3
+# HELP pbs_datastore_info Always 1, with what each datastore is kept on: filesystem, or s3 for an object store.
+# TYPE pbs_datastore_info gauge
+pbs_datastore_info{backend="filesystem",datastore="archive"} 1
+pbs_datastore_info{backend="filesystem",datastore="backups"} 1
+pbs_datastore_info{backend="filesystem",datastore="usb"} 1
+# HELP pbs_datastore_maintenance Whether each datastore is in each maintenance mode (1) or not (0): none when it is in use as usual.
+# TYPE pbs_datastore_maintenance gauge
+pbs_datastore_maintenance{datastore="archive",mode="delete"} 0
+pbs_datastore_maintenance{datastore="archive",mode="none"} 0
+pbs_datastore_maintenance{datastore="archive",mode="offline"} 0
+pbs_datastore_maintenance{datastore="archive",mode="read-only"} 1
+pbs_datastore_maintenance{datastore="archive",mode="s3-refresh"} 0
+pbs_datastore_maintenance{datastore="archive",mode="unmount"} 0
+pbs_datastore_maintenance{datastore="backups",mode="delete"} 0
+pbs_datastore_maintenance{datastore="backups",mode="none"} 1
+pbs_datastore_maintenance{datastore="backups",mode="offline"} 0
+pbs_datastore_maintenance{datastore="backups",mode="read-only"} 0
+pbs_datastore_maintenance{datastore="backups",mode="s3-refresh"} 0
+pbs_datastore_maintenance{datastore="backups",mode="unmount"} 0
+pbs_datastore_maintenance{datastore="usb",mode="delete"} 0
+pbs_datastore_maintenance{datastore="usb",mode="none"} 1
+pbs_datastore_maintenance{datastore="usb",mode="offline"} 0
+pbs_datastore_maintenance{datastore="usb",mode="read-only"} 0
+pbs_datastore_maintenance{datastore="usb",mode="s3-refresh"} 0
+pbs_datastore_maintenance{datastore="usb",mode="unmount"} 0
+# HELP pbs_datastore_mount_status Whether each datastore is in each mount status (1) or not (0): mounted or notmounted for one on a removable disk, nonremovable for the rest.
+# TYPE pbs_datastore_mount_status gauge
+pbs_datastore_mount_status{datastore="archive",status="mounted"} 0
+pbs_datastore_mount_status{datastore="archive",status="nonremovable"} 1
+pbs_datastore_mount_status{datastore="archive",status="notmounted"} 0
+pbs_datastore_mount_status{datastore="backups",status="mounted"} 0
+pbs_datastore_mount_status{datastore="backups",status="nonremovable"} 1
+pbs_datastore_mount_status{datastore="backups",status="notmounted"} 0
+pbs_datastore_mount_status{datastore="usb",status="mounted"} 0
+pbs_datastore_mount_status{datastore="usb",status="nonremovable"} 0
+pbs_datastore_mount_status{datastore="usb",status="notmounted"} 1
+# HELP pbs_datastore_size_bytes The size of the storage each datastore is on.
+# TYPE pbs_datastore_size_bytes gauge
+pbs_datastore_size_bytes{datastore="archive"} 4.398046511104e+12
+pbs_datastore_size_bytes{datastore="backups"} 1.7592186044416e+13
+# HELP pbs_datastore_snapshots Snapshots kept in each datastore, every namespace counted, by type: vm, ct or host.
+# TYPE pbs_datastore_snapshots gauge
+pbs_datastore_snapshots{datastore="archive",type="ct"} 0
+pbs_datastore_snapshots{datastore="archive",type="host"} 0
+pbs_datastore_snapshots{datastore="archive",type="vm"} 1
+pbs_datastore_snapshots{datastore="backups",type="ct"} 2
+pbs_datastore_snapshots{datastore="backups",type="host"} 0
+pbs_datastore_snapshots{datastore="backups",type="vm"} 6
+# HELP pbs_datastore_unreadable Whether the server could not look at how full each datastore is (1) or could (0).
+# TYPE pbs_datastore_unreadable gauge
+pbs_datastore_unreadable{datastore="archive"} 0
+pbs_datastore_unreadable{datastore="backups"} 0
+pbs_datastore_unreadable{datastore="usb"} 1
+# HELP pbs_datastore_used_bytes How much of the storage each datastore is on is used.
+# TYPE pbs_datastore_used_bytes gauge
+pbs_datastore_used_bytes{datastore="archive"} 3.298534883328e+12
+pbs_datastore_used_bytes{datastore="backups"} 2.199023255552e+12
+# HELP pbs_group_first_backup_timestamp_seconds When the oldest snapshot each backup group keeps was taken, in seconds since 1970.
+# TYPE pbs_group_first_backup_timestamp_seconds gauge
+pbs_group_first_backup_timestamp_seconds{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 9.294048e+08
+pbs_group_first_backup_timestamp_seconds{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 9.464256e+08
+pbs_group_first_backup_timestamp_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 9.46476e+08
+pbs_group_first_backup_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 9.465588e+08
+pbs_group_first_backup_timestamp_seconds{datastore="backups",id="200",name="dns",namespace="",type="ct"} 9.465552e+08
+# HELP pbs_group_last_backup_size_bytes The size of the newest snapshot of each backup group: every archive in it added up, before chunks are shared.
+# TYPE pbs_group_last_backup_size_bytes gauge
+pbs_group_last_backup_size_bytes{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 6.442450944e+10
+pbs_group_last_backup_size_bytes{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 8.589934592e+09
+pbs_group_last_backup_size_bytes{datastore="backups",id="100",name="web",namespace="",type="vm"} 3.6507222016e+10
+pbs_group_last_backup_size_bytes{datastore="backups",id="101",name="files",namespace="",type="vm"} 1.2884901888e+11
+pbs_group_last_backup_size_bytes{datastore="backups",id="200",name="dns",namespace="",type="ct"} 2.147483648e+09
+# HELP pbs_group_last_backup_task_failed Whether the newest backup of each group to end within the task window failed (1) or not (0). A backup that failed leaves no snapshot, so this is where it shows.
+# TYPE pbs_group_last_backup_task_failed gauge
+pbs_group_last_backup_task_failed{datastore="backups",id="100",name="web",namespace="",type="vm"} 0
+pbs_group_last_backup_task_failed{datastore="backups",id="101",name="files",namespace="",type="vm"} 1
+pbs_group_last_backup_task_failed{datastore="backups",id="102",name="",namespace="",type="vm"} 1
+# HELP pbs_group_last_backup_task_timestamp_seconds When the newest backup of each group to end within the task window ended, in seconds since 1970, whether it failed or not.
+# TYPE pbs_group_last_backup_task_timestamp_seconds gauge
+pbs_group_last_backup_task_timestamp_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 9.466488e+08
+pbs_group_last_backup_task_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 9.466452e+08
+pbs_group_last_backup_task_timestamp_seconds{datastore="backups",id="102",name="",namespace="",type="vm"} 9.466632e+08
+# HELP pbs_group_last_backup_timestamp_seconds When the newest snapshot of each backup group was taken, in seconds since 1970.
+# TYPE pbs_group_last_backup_timestamp_seconds gauge
+pbs_group_last_backup_timestamp_seconds{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 9.294048e+08
+pbs_group_last_backup_timestamp_seconds{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 9.464256e+08
+pbs_group_last_backup_timestamp_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 9.466488e+08
+pbs_group_last_backup_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 9.466452e+08
+pbs_group_last_backup_timestamp_seconds{datastore="backups",id="200",name="dns",namespace="",type="ct"} 9.466416e+08
+# HELP pbs_group_last_backup_verification Whether the last verify of the newest snapshot of each backup group went each way (1) or not (0): ok, failed, or none for one never verified.
+# TYPE pbs_group_last_backup_verification gauge
+pbs_group_last_backup_verification{datastore="archive",id="300",name="old-mail",namespace="",state="failed",type="vm"} 0
+pbs_group_last_backup_verification{datastore="archive",id="300",name="old-mail",namespace="",state="none",type="vm"} 0
+pbs_group_last_backup_verification{datastore="archive",id="300",name="old-mail",namespace="",state="ok",type="vm"} 1
+pbs_group_last_backup_verification{datastore="backups",id="100",name="lab-web",namespace="lab",state="failed",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="100",name="lab-web",namespace="lab",state="none",type="vm"} 1
+pbs_group_last_backup_verification{datastore="backups",id="100",name="lab-web",namespace="lab",state="ok",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="100",name="web",namespace="",state="failed",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="100",name="web",namespace="",state="none",type="vm"} 1
+pbs_group_last_backup_verification{datastore="backups",id="100",name="web",namespace="",state="ok",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="101",name="files",namespace="",state="failed",type="vm"} 1
+pbs_group_last_backup_verification{datastore="backups",id="101",name="files",namespace="",state="none",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="101",name="files",namespace="",state="ok",type="vm"} 0
+pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="failed",type="ct"} 0
+pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="none",type="ct"} 1
+pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="ok",type="ct"} 0
+# HELP pbs_group_protected_snapshots Snapshots each backup group keeps that are protected from pruning.
+# TYPE pbs_group_protected_snapshots gauge
+pbs_group_protected_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 0
+pbs_group_protected_snapshots{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 0
+pbs_group_protected_snapshots{datastore="backups",id="100",name="web",namespace="",type="vm"} 1
+pbs_group_protected_snapshots{datastore="backups",id="101",name="files",namespace="",type="vm"} 0
+pbs_group_protected_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct"} 0
+# HELP pbs_group_snapshots Snapshots each backup group keeps, by how each one's last verify went: ok, failed, or none for one never verified.
+# TYPE pbs_group_snapshots gauge
+pbs_group_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm",verification="failed"} 0
+pbs_group_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm",verification="none"} 0
+pbs_group_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm",verification="ok"} 1
+pbs_group_snapshots{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm",verification="failed"} 0
+pbs_group_snapshots{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm",verification="none"} 1
+pbs_group_snapshots{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm",verification="ok"} 0
+pbs_group_snapshots{datastore="backups",id="100",name="web",namespace="",type="vm",verification="failed"} 0
+pbs_group_snapshots{datastore="backups",id="100",name="web",namespace="",type="vm",verification="none"} 1
+pbs_group_snapshots{datastore="backups",id="100",name="web",namespace="",type="vm",verification="ok"} 2
+pbs_group_snapshots{datastore="backups",id="101",name="files",namespace="",type="vm",verification="failed"} 1
+pbs_group_snapshots{datastore="backups",id="101",name="files",namespace="",type="vm",verification="none"} 0
+pbs_group_snapshots{datastore="backups",id="101",name="files",namespace="",type="vm",verification="ok"} 1
+pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="failed"} 0
+pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="none"} 1
+pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="ok"} 1
+# HELP pbs_job_last_run_duration_seconds How long the last run of each job took.
+# TYPE pbs_job_last_run_duration_seconds gauge
+pbs_job_last_run_duration_seconds{datastore="backups",id="backups",kind="gc"} 312
+pbs_job_last_run_duration_seconds{datastore="backups",id="prune-daily",kind="prune"} 40
+pbs_job_last_run_duration_seconds{datastore="backups",id="verify-weekly",kind="verify"} 8100
+pbs_job_last_run_duration_seconds{datastore="usb",id="copy-to-usb",kind="sync"} 1
+# HELP pbs_job_last_run_failed Whether the last run of each job failed, or was lost track of when the server stopped (1), or not (0).
+# TYPE pbs_job_last_run_failed gauge
+pbs_job_last_run_failed{datastore="backups",id="backups",kind="gc"} 0
+pbs_job_last_run_failed{datastore="backups",id="prune-daily",kind="prune"} 0
+pbs_job_last_run_failed{datastore="backups",id="verify-weekly",kind="verify"} 0
+pbs_job_last_run_failed{datastore="usb",id="copy-to-usb",kind="sync"} 1
+# HELP pbs_job_last_run_timestamp_seconds When the last run of each job ended, in seconds since 1970.
+# TYPE pbs_job_last_run_timestamp_seconds gauge
+pbs_job_last_run_timestamp_seconds{datastore="backups",id="backups",kind="gc"} 9.466524e+08
+pbs_job_last_run_timestamp_seconds{datastore="backups",id="prune-daily",kind="prune"} 9.46656e+08
+pbs_job_last_run_timestamp_seconds{datastore="backups",id="verify-weekly",kind="verify"} 9.46512e+08
+pbs_job_last_run_timestamp_seconds{datastore="usb",id="copy-to-usb",kind="sync"} 9.466812e+08
+# HELP pbs_job_last_run_warnings How many warnings the last run of each job gave.
+# TYPE pbs_job_last_run_warnings gauge
+pbs_job_last_run_warnings{datastore="backups",id="backups",kind="gc"} 0
+pbs_job_last_run_warnings{datastore="backups",id="prune-daily",kind="prune"} 2
+pbs_job_last_run_warnings{datastore="backups",id="verify-weekly",kind="verify"} 0
+pbs_job_last_run_warnings{datastore="usb",id="copy-to-usb",kind="sync"} 0
+# HELP pbs_job_next_run_timestamp_seconds When each scheduled job runs next, in seconds since 1970.
+# TYPE pbs_job_next_run_timestamp_seconds gauge
+pbs_job_next_run_timestamp_seconds{datastore="backups",id="backups",kind="gc"} 9.467388e+08
+pbs_job_next_run_timestamp_seconds{datastore="backups",id="prune-daily",kind="prune"} 9.467424e+08
+pbs_job_next_run_timestamp_seconds{datastore="backups",id="verify-weekly",kind="verify"} 9.471168e+08
+pbs_job_next_run_timestamp_seconds{datastore="usb",id="copy-to-usb",kind="sync"} 9.466851e+08
+# HELP pbs_job_running Whether each verify, prune or sync job is running now (1) or not (0). The server does not say it of a garbage collection.
+# TYPE pbs_job_running gauge
+pbs_job_running{datastore="backups",id="prune-daily",kind="prune"} 0
+pbs_job_running{datastore="backups",id="verify-lab",kind="verify"} 1
+pbs_job_running{datastore="backups",id="verify-weekly",kind="verify"} 0
+pbs_job_running{datastore="usb",id="copy-to-usb",kind="sync"} 0
+# HELP pbs_job_scheduled Whether each job runs on a schedule (1) or only when somebody starts it (0).
+# TYPE pbs_job_scheduled gauge
+pbs_job_scheduled{datastore="backups",id="backups",kind="gc"} 1
+pbs_job_scheduled{datastore="backups",id="prune-daily",kind="prune"} 1
+pbs_job_scheduled{datastore="backups",id="verify-lab",kind="verify"} 0
+pbs_job_scheduled{datastore="backups",id="verify-weekly",kind="verify"} 1
+pbs_job_scheduled{datastore="usb",id="copy-to-usb",kind="sync"} 1
+pbs_job_scheduled{datastore="usb",id="usb",kind="gc"} 0
+# HELP pbs_jobs Jobs, by kind: gc, verify, prune or sync. Every datastore has one gc job, scheduled or not.
+# TYPE pbs_jobs gauge
+pbs_jobs{kind="gc"} 2
+pbs_jobs{kind="prune"} 1
+pbs_jobs{kind="sync"} 1
+pbs_jobs{kind="verify"} 2
+# HELP pbs_jobs_failed Jobs whose last run failed, by kind.
+# TYPE pbs_jobs_failed gauge
+pbs_jobs_failed{kind="gc"} 0
+pbs_jobs_failed{kind="prune"} 0
+pbs_jobs_failed{kind="sync"} 1
+pbs_jobs_failed{kind="verify"} 0
+# HELP pbs_server_info Always 1, with the version of Proxmox Backup Server.
+# TYPE pbs_server_info gauge
+pbs_server_info{version="4.2.8"} 1
+# HELP pbs_tasks Tasks that ended within the task window, by type and result: ok, warning, error, or unknown for one the server lost track of.
+# TYPE pbs_tasks gauge
+pbs_tasks{result="error",type="backup"} 2
+pbs_tasks{result="error",type="garbage_collection"} 0
+pbs_tasks{result="error",type="prunejob"} 0
+pbs_tasks{result="error",type="reader"} 0
+pbs_tasks{result="error",type="syncjob"} 1
+pbs_tasks{result="error",type="verificationjob"} 0
+pbs_tasks{result="error",type="verify"} 0
+pbs_tasks{result="ok",type="backup"} 3
+pbs_tasks{result="ok",type="garbage_collection"} 0
+pbs_tasks{result="ok",type="prunejob"} 0
+pbs_tasks{result="ok",type="reader"} 1
+pbs_tasks{result="ok",type="syncjob"} 0
+pbs_tasks{result="ok",type="verificationjob"} 0
+pbs_tasks{result="ok",type="verify"} 0
+pbs_tasks{result="unknown",type="backup"} 0
+pbs_tasks{result="unknown",type="garbage_collection"} 0
+pbs_tasks{result="unknown",type="prunejob"} 0
+pbs_tasks{result="unknown",type="reader"} 0
+pbs_tasks{result="unknown",type="syncjob"} 0
+pbs_tasks{result="unknown",type="verificationjob"} 0
+pbs_tasks{result="unknown",type="verify"} 1
+pbs_tasks{result="warning",type="backup"} 0
+pbs_tasks{result="warning",type="garbage_collection"} 0
+pbs_tasks{result="warning",type="prunejob"} 0
+pbs_tasks{result="warning",type="reader"} 0
+pbs_tasks{result="warning",type="syncjob"} 0
+pbs_tasks{result="warning",type="verificationjob"} 0
+pbs_tasks{result="warning",type="verify"} 0
+# HELP pbs_tasks_running Tasks running now, by type: backup, garbage_collection, verificationjob and the rest.
+# TYPE pbs_tasks_running gauge
+pbs_tasks_running{type="backup"} 1
+pbs_tasks_running{type="garbage_collection"} 0
+pbs_tasks_running{type="prunejob"} 0
+pbs_tasks_running{type="syncjob"} 0
+pbs_tasks_running{type="verificationjob"} 1
+# HELP pbs_up Whether the backup server answered the last time it was asked about itself (1) or not (0).
+# TYPE pbs_up gauge
+pbs_up 1

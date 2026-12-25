@@ -1,0 +1,55 @@
+{
+ "data": [
+  {
+   "store": "backups",
+   "schedule": "daily",
+   "last-run-state": "OK",
+   "last-run-endtime": 1797217512,
+   "duration": 312,
+   "next-run": 1797303600,
+   "upid": "UPID:pbs:00001001:002A3B4C:00000000:6B1F5BB0:garbage_collection:backups:root@pam:",
+   "index-file-count": 412,
+   "index-data-bytes": 34084860461056,
+   "disk-bytes": 2308974418329,
+   "disk-chunks": 1650211,
+   "removed-bytes": 51539607552,
+   "removed-chunks": 18233,
+   "pending-bytes": 3221225472,
+   "pending-chunks": 1201,
+   "removed-bad": 0,
+   "still-bad": 2
+  },
+  {
+   "store": "usb",
+   "index-file-count": 0,
+   "index-data-bytes": 0,
+   "disk-bytes": 0,
+   "disk-chunks": 0,
+   "removed-bytes": 0,
+   "removed-chunks": 0,
+   "pending-bytes": 0,
+   "pending-chunks": 0,
+   "removed-bad": 0,
+   "still-bad": 0
+  },
+  {
+   "store": "archive",
+   "schedule": "sun 04:00",
+   "last-run-state": "unable to start garbage collection job on datastore archive - datastore is in maintenance mode",
+   "last-run-endtime": 1796731200,
+   "duration": 0,
+   "next-run": 1797336000,
+   "upid": "UPID:pbs:00001008:002A3B4C:00000000:6B17F140:garbage_collection:archive:root@pam:",
+   "index-file-count": 0,
+   "index-data-bytes": 0,
+   "disk-bytes": 0,
+   "disk-chunks": 0,
+   "removed-bytes": 0,
+   "removed-chunks": 0,
+   "pending-bytes": 0,
+   "pending-chunks": 0,
+   "removed-bad": 0,
+   "still-bad": 0
+  }
+ ]
+}

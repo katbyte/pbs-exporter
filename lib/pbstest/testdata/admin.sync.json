@@ -1,0 +1,16 @@
+{
+ "data": [
+  {
+   "id": "copy-to-usb",
+   "store": "usb",
+   "remote-store": "backups",
+   "sync-direction": "pull",
+   "schedule": "hourly",
+   "remove-vanished": false,
+   "last-run-state": "datastore 'usb' is not mounted",
+   "last-run-endtime": 1797246001,
+   "last-run-upid": "UPID:pbs:0000100C:002A3B4C:00000000:6B1FCC30:syncjob:usb\\x3abackups\\x3acopy\\x2dto\\x2dusb:root@pam:",
+   "next-run": 1797249900
+  }
+ ]
+}

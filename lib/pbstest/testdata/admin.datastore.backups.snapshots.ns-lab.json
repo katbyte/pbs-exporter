@@ -1,0 +1,25 @@
+{
+ "data": [
+  {
+   "backup-type": "vm",
+   "backup-id": "100",
+   "backup-time": 1796990400,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 8589934592
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "lab-web",
+   "size": 8589934592
+  }
+ ]
+}

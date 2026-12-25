@@ -1,0 +1,22 @@
+{
+ "data": [
+  {
+   "id": "verify-weekly",
+   "store": "backups",
+   "schedule": "sat 03:00",
+   "ignore-verified": true,
+   "outdated-after": 30,
+   "last-run-state": "OK",
+   "last-run-endtime": 1797084900,
+   "last-run-upid": "UPID:pbs:00001009:002A3B4C:00000000:6B1D3740:verificationjob:backups\\x3averify\\x2dweekly:root@pam:",
+   "next-run": 1797681600
+  },
+  {
+   "id": "verify-lab",
+   "store": "backups",
+   "ns": "lab",
+   "max-depth": 0,
+   "last-run-upid": "UPID:pbs:0000100A:002A3B4C:00000000:6B1FD590:verificationjob:backups\\x3averify\\x2dlab:root@pam:"
+  }
+ ]
+}

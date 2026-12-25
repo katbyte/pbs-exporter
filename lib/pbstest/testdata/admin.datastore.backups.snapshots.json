@@ -1,0 +1,189 @@
+{
+ "data": [
+  {
+   "backup-type": "vm",
+   "backup-id": "100",
+   "backup-time": 1797213600,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 36507222016
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "web",
+   "size": 36507222016
+  },
+  {
+   "backup-type": "vm",
+   "backup-id": "100",
+   "backup-time": 1797127200,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 35433480192
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "web",
+   "size": 35433480192,
+   "verification": {
+    "state": "ok",
+    "upid": "UPID:pbs:00001002:002A3B4C:00000000:6B1E5080:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  },
+  {
+   "backup-type": "vm",
+   "backup-id": "100",
+   "backup-time": 1797040800,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 35433480192
+    }
+   ],
+   "owner": "root@pam",
+   "protected": true,
+   "comment": "web",
+   "size": 35433480192,
+   "verification": {
+    "state": "ok",
+    "upid": "UPID:pbs:00001003:002A3B4C:00000000:6B1CFF00:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  },
+  {
+   "backup-type": "vm",
+   "backup-id": "101",
+   "backup-time": 1797210000,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 128849018880
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "files",
+   "size": 128849018880,
+   "verification": {
+    "state": "failed",
+    "upid": "UPID:pbs:00001004:002A3B4C:00000000:6B1F93F0:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  },
+  {
+   "backup-type": "vm",
+   "backup-id": "101",
+   "backup-time": 1797123600,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 126701535232
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "files",
+   "size": 126701535232,
+   "verification": {
+    "state": "ok",
+    "upid": "UPID:pbs:00001005:002A3B4C:00000000:6B1E4270:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  },
+  {
+   "backup-type": "ct",
+   "backup-id": "200",
+   "backup-time": 1797206400,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 2147483648
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "size": 2147483648
+  },
+  {
+   "backup-type": "ct",
+   "backup-id": "200",
+   "backup-time": 1797120000,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 2147483648
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "dns",
+   "size": 2147483648,
+   "verification": {
+    "state": "ok",
+    "upid": "UPID:pbs:00001006:002A3B4C:00000000:6B1E3460:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  },
+  {
+   "backup-type": "host",
+   "backup-id": "laptop",
+   "backup-time": 1796817600,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 0
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false
+  }
+ ]
+}

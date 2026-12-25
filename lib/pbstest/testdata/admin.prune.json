@@ -1,0 +1,23 @@
+{
+ "data": [
+  {
+   "id": "prune-daily",
+   "store": "backups",
+   "schedule": "daily",
+   "keep-daily": 7,
+   "keep-weekly": 4,
+   "last-run-state": "WARNINGS: 2",
+   "last-run-endtime": 1797220840,
+   "last-run-upid": "UPID:pbs:0000100B:002A3B4C:00000000:6B1F69C0:prunejob:backups\\x3aprune\\x2ddaily:root@pam:",
+   "next-run": 1797307200
+  },
+  {
+   "id": "prune-archive",
+   "store": "archive",
+   "schedule": "weekly",
+   "disable": true,
+   "keep-last": 3,
+   "next-run": 1797508800
+  }
+ ]
+}

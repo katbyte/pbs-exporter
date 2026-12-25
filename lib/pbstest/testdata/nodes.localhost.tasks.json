@@ -1,0 +1,156 @@
+{
+ "data": [
+  {
+   "upid": "UPID:pbs:0000100D:002A3B4C:00000000:6B1FD914:backup:backups\\x3avm-101:root@pam:",
+   "node": "pbs",
+   "pid": 4109,
+   "pstart": 2767692,
+   "starttime": 1797249300,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/101",
+   "user": "root@pam"
+  },
+  {
+   "upid": "UPID:pbs:0000100E:002A3B4C:00000000:6B1FD590:verificationjob:backups\\x3averify\\x2dlab:root@pam:",
+   "node": "pbs",
+   "pid": 4110,
+   "pstart": 2767692,
+   "starttime": 1797248400,
+   "worker_type": "verificationjob",
+   "worker_id": "backups:verify-lab",
+   "user": "root@pam"
+  },
+  {
+   "upid": "UPID:pbs:0000100F:002A3B4C:00000000:6B1FCC30:syncjob:usb\\x3abackups\\x3acopy\\x2dto\\x2dusb:root@pam:",
+   "node": "pbs",
+   "pid": 4111,
+   "pstart": 2767692,
+   "starttime": 1797246000,
+   "worker_type": "syncjob",
+   "worker_id": "usb:backups:copy-to-usb",
+   "user": "root@pam",
+   "endtime": 1797246001,
+   "status": "datastore 'usb' is not mounted"
+  },
+  {
+   "upid": "UPID:pbs:00001010:002A3B4C:00000000:6B1FBE20:reader:backups\\x3avm-100:root@pam:",
+   "node": "pbs",
+   "pid": 4112,
+   "pstart": 2767692,
+   "starttime": 1797242400,
+   "worker_type": "reader",
+   "worker_id": "backups:vm/100",
+   "user": "root@pam",
+   "endtime": 1797242700,
+   "status": "OK"
+  },
+  {
+   "upid": "UPID:pbs:00001011:002A3B4C:00000000:6B1F85E0:backup:backups\\x3avm-102:root@pam:",
+   "node": "pbs",
+   "pid": 4113,
+   "pstart": 2767692,
+   "starttime": 1797228000,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/102",
+   "user": "root@pam",
+   "endtime": 1797228020,
+   "status": "backup failed: guest agent not running"
+  },
+  {
+   "upid": "UPID:pbs:00001012:002A3B4C:00000000:6B1F69C0:prunejob:backups\\x3aprune\\x2ddaily:root@pam:",
+   "node": "pbs",
+   "pid": 4114,
+   "pstart": 2767692,
+   "starttime": 1797220800,
+   "worker_type": "prunejob",
+   "worker_id": "backups:prune-daily",
+   "user": "root@pam",
+   "endtime": 1797220840,
+   "status": "WARNINGS: 2"
+  },
+  {
+   "upid": "UPID:pbs:00001013:002A3B4C:00000000:6B1F5BB0:garbage_collection:backups:root@pam:",
+   "node": "pbs",
+   "pid": 4115,
+   "pstart": 2767692,
+   "starttime": 1797217200,
+   "worker_type": "garbage_collection",
+   "worker_id": "backups",
+   "user": "root@pam",
+   "endtime": 1797217512,
+   "status": "OK"
+  },
+  {
+   "upid": "UPID:pbs:00001014:002A3B4C:00000000:6B1F4DA0:backup:backups\\x3avm-100:root@pam:",
+   "node": "pbs",
+   "pid": 4116,
+   "pstart": 2767692,
+   "starttime": 1797213600,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/100",
+   "user": "root@pam",
+   "endtime": 1797214200,
+   "status": "OK"
+  },
+  {
+   "upid": "UPID:pbs:00001015:002A3B4C:00000000:6B1F3F90:backup:backups\\x3avm-101:root@pam:",
+   "node": "pbs",
+   "pid": 4117,
+   "pstart": 2767692,
+   "starttime": 1797210000,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/101",
+   "user": "root@pam",
+   "endtime": 1797211500,
+   "status": "connection error: connection reset by peer"
+  },
+  {
+   "upid": "UPID:pbs:00001016:002A3B4C:00000000:6B1F3180:backup:backups\\x3act-200:root@pam:",
+   "node": "pbs",
+   "pid": 4118,
+   "pstart": 2767692,
+   "starttime": 1797206400,
+   "worker_type": "backup",
+   "worker_id": "backups:ct/200",
+   "user": "root@pam",
+   "endtime": 1797206460,
+   "status": "OK"
+  },
+  {
+   "upid": "UPID:pbs:00001017:002A3B4C:00000000:6B1E3460:backup:backups\\x3avm-100:root@pam:",
+   "node": "pbs",
+   "pid": 4119,
+   "pstart": 2767692,
+   "starttime": 1797141600,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/100",
+   "user": "root@pam",
+   "endtime": 1797141630,
+   "status": "job aborted"
+  },
+  {
+   "upid": "UPID:pbs:00001018:002A3B4C:00000000:6B1BE5C0:backup:backups\\x3avm-100:root@pam:",
+   "node": "pbs",
+   "pid": 4120,
+   "pstart": 2767692,
+   "starttime": 1796990400,
+   "worker_type": "backup",
+   "worker_id": "backups:vm/100",
+   "user": "root@pam",
+   "endtime": 1796990600,
+   "status": "OK"
+  },
+  {
+   "upid": "UPID:pbs:00001019:002A3B4C:00000000:6B1A9440:verify:backups\\x3avm-100:root@pam:",
+   "node": "pbs",
+   "pid": 4121,
+   "pstart": 2767692,
+   "starttime": 1796904000,
+   "worker_type": "verify",
+   "worker_id": "backups:vm/100",
+   "user": "root@pam",
+   "endtime": 1796904050,
+   "status": "unknown"
+  }
+ ]
+}

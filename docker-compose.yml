@@ -1,0 +1,42 @@
+# Default always-on deployment: runs the released image from ghcr.io and serves the metrics page
+# for a Grafana Alloy, or a Prometheus, on the same host to scrape.
+# To run a local build instead: make docker, then set image: pbs-exporter (or add build: .).
+# The token's secret comes from a gitignored .env next to this file, see .env.example.
+# The image's own healthcheck asks /healthz on the default port; add a healthcheck here if
+# PBS_EXPORTER_LISTEN names another.
+
+networks:
+  net:
+    name: net
+
+services:
+  pbs-exporter:
+    image: ghcr.io/katbyte/pbs-exporter:latest
+    container_name: pbs-exporter
+    hostname: pbs-exporter
+    restart: always
+    networks:
+      net:
+    # only the host itself can reach the page: whatever scrapes it runs there. Drop the address
+    # to let the rest of the network in, since the page needs no password
+    ports:
+      - "127.0.0.1:9097:9097"
+    env_file:
+      - .env
+    environment:
+      - "TZ=UTC"
+      - "PBS_EXPORTER_SERVER=pbs.example.net"
+      - "PBS_EXPORTER_TOKEN_ID=metrics@pbs!exporter"
+      - "PBS_EXPORTER_FINGERPRINT=AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+      - "PBS_EXPORTER_LISTEN=:9097"
+      - "PBS_EXPORTER_LOG=INFO"
+      # - "PBS_EXPORTER_CA_FILE=/etc/pbs-exporter/ca.pem"  # in place of the fingerprint, for a server given a certificate with its own name on it
+      # - "PBS_EXPORTER_LABELS=hostname=pbs"               # labels for every reading, when whatever scrapes the page adds none of its own
+      # - "PBS_EXPORTER_METRICS=datastores,jobs"           # the parts of the server to ask about, all of them unless set; docs/settings.md lists them
+      # - "PBS_EXPORTER_SKIP=tasks"                        # parts of the server to leave out of those; poll leaves out the pbs_poll_* readings
+      # - "PBS_EXPORTER_INTERVALS=snapshots=15m"           # how often to ask about a part, where its default will not do
+      # - "PBS_EXPORTER_TASK_WINDOW=192h"                  # how long a failed backup is reported when none has been taken since
+    logging:
+      options:
+        max-size: 100m
+        max-file: "1"

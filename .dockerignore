@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.tools/bin
+.tools/venv
+.tools/npm
+.coverage
+.capture
+dist
+pbs-exporter
+*.md
+docker-compose.yml
+.env*
+.testenv*.sh
+*.pem

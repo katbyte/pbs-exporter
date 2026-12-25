@@ -1,0 +1,29 @@
+{
+ "data": [
+  {
+   "backup-type": "vm",
+   "backup-id": "300",
+   "backup-time": 1779969600,
+   "files": [
+    {
+     "filename": "index.json.blob",
+     "crypt-mode": "none",
+     "size": 600
+    },
+    {
+     "filename": "drive-scsi0.img.fidx",
+     "crypt-mode": "none",
+     "size": 64424509440
+    }
+   ],
+   "owner": "root@pam",
+   "protected": false,
+   "comment": "old-mail",
+   "size": 64424509440,
+   "verification": {
+    "state": "ok",
+    "upid": "UPID:pbs:00001007:002A3B4C:00000000:6A1882A0:verificationjob:backups\\x3averify\\x2dweekly:root@pam:"
+   }
+  }
+ ]
+}

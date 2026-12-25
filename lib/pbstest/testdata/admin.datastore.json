@@ -1,0 +1,21 @@
+{
+ "data": [
+  {
+   "store": "backups",
+   "comment": "guests",
+   "mount-status": "nonremovable",
+   "backend-type": "filesystem"
+  },
+  {
+   "store": "usb",
+   "mount-status": "notmounted",
+   "backend-type": "filesystem"
+  },
+  {
+   "store": "archive",
+   "maintenance": "read-only,message=moving disks",
+   "mount-status": "nonremovable",
+   "backend-type": "filesystem"
+  }
+ ]
+}
