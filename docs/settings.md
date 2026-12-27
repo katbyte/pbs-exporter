@@ -31,7 +31,7 @@ With none of them, the certificate has to be one the system trusts. A server who
 
 ## The settings file
 
-The program reads `./.pbs-exporter`, or else `~/.pbs-exporter`. Keys are the long flag names in capitals, with an underscore between words:
+The program reads `~/.pbs-exporter`. No file is read from the folder it is started in. Keys are the long flag names in capitals, with an underscore between words:
 
 ```env
 SERVER=pbs.example.net
@@ -40,7 +40,9 @@ TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 FINGERPRINT=AB:CD:...
 ```
 
-A flag or an environment variable wins over the file. `--config` (or `PBS_EXPORTER_CONFIG`) names the file to read. It is then the only one read, and one that is not there stops the program from starting.
+A flag or an environment variable wins over the file. `--config` (or `PBS_EXPORTER_CONFIG`) names another file to read. It is then the only one read, and one that is not there stops the program from starting.
+
+A key that names no setting stops the program from starting too, as does a value a setting cannot take. The message names the key and the file, never the value.
 
 ## What is asked, and how often
 
@@ -74,7 +76,7 @@ What a part last said is served for three of its intervals after the server stop
 
 ## Logging
 
-`PBS_EXPORTER_LOG` sets the log level. `WARN` is the default. `INFO` adds which version is running and what is being reported on. `DEBUG` adds each question and answer, with the secret blanked.
+`--log`, `PBS_EXPORTER_LOG` or `LOG` in the settings file says how much is logged. `warn` is the default. `info` adds which version is running and what is being reported on. `debug` adds each question and answer, with the secret blanked. A word that is no level stops the program from starting.
 
 ## Docker
 

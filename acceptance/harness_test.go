@@ -48,7 +48,6 @@ func deployed(t *testing.T) {
 	t.Helper()
 
 	t.Setenv("HOME", t.TempDir())
-	t.Chdir(t.TempDir())
 	t.Setenv("PBS_EXPORTER_CONFIG", "")
 	for _, unset := range []string{"CA_FILE", "SKIP_CERTIFICATE_CHECK", "LISTEN", "LABELS", "METRICS", "SKIP", "INTERVALS", "TASK_WINDOW"} {
 		t.Setenv("PBS_EXPORTER_"+unset, "")
@@ -66,17 +65,14 @@ func printed(t *testing.T) (string, error) {
 
 	deployed(t)
 
-	cmd, err := cli.Make()
-	if err != nil {
-		t.Fatalf("making the command: %v", err)
-	}
+	cmd := cli.Make()
 
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs([]string{"print"})
 
-	err = cmd.ExecuteContext(t.Context())
+	err := cmd.ExecuteContext(t.Context())
 
 	return out.String(), err
 }
@@ -95,11 +91,7 @@ func serving(t *testing.T, intervals string) string {
 	at := listener.Addr().String()
 	_ = listener.Close()
 
-	cmd, err := cli.Make()
-	if err != nil {
-		t.Fatalf("making the command: %v", err)
-	}
-
+	cmd := cli.Make()
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs([]string{"serve", "--listen", at, "--intervals", intervals})

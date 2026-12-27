@@ -8,7 +8,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func serveCmd(connect connector) *cobra.Command {
+// serveCmd is the command that serves the page, from the settings f once load has filled the ones not typed.
+func serveCmd(connect connector, f *FlagData, load func() error) *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the metrics page",
@@ -48,9 +49,12 @@ PBS_EXPORTER_METRICS, PBS_EXPORTER_SKIP, PBS_EXPORTER_INTERVALS and PBS_EXPORTER
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SilenceUsage = true
+			// the settings say how much is logged, so they are filled before the first line is
+			if err := load(); err != nil {
+				return err
+			}
 			started()
 
-			f := GetFlags()
 			p, err := f.poller(connect)
 			if err != nil {
 				return err

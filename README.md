@@ -84,7 +84,7 @@ Each setting is a flag, an environment variable or a line in a settings file. [d
 | `PBS_EXPORTER_TASK_WINDOW` | `--task-window` | how far back tasks are read, default `192h` |
 | `PBS_EXPORTER_METRICS` | `--metrics` | the parts to ask about, like `datastores,jobs`; default all |
 | `PBS_EXPORTER_SKIP` | `--skip` | parts to leave out, like `tasks`; `poll` leaves out the `pbs_poll_*` readings |
-| `PBS_EXPORTER_LOG` | | log level: `WARN` (default), `INFO` or `DEBUG` |
+| `PBS_EXPORTER_LOG` | `--log` | how much to log: `warn` (default), `info` or `debug` |
 | `PBS_EXPORTER_CONFIG` | `--config` | the settings file to read |
 
 The server is only spoken to over https. A new server shows a certificate it made itself, so give its fingerprint: only that certificate is then trusted.

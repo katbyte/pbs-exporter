@@ -10,14 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/katbyte/go-kt/settings"
 	"github.com/katbyte/pbs-exporter/lib/poll"
 	"github.com/katbyte/pbs-exporter/lib/poll/polltest"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
 )
 
-// viper is global, so none of these can run in parallel and each resets it.
 const (
 	testUse     = "pbs-exporter"
 	testServer  = "pbs.example.net"
@@ -25,55 +24,41 @@ const (
 	testSecret  = "5f0c7c2e-s3cret"      //nolint:gosec // G101: made up, for tests
 )
 
-// alone cuts a test off from the settings of whoever runs it: viper as it starts, an empty home and working directory, and none of the program's
-// variables set.
-func alone(t *testing.T) (home, wd string) {
+// alone cuts a test that runs the program whole off from the settings of whoever runs it: an empty home, which it gives back, and none of the
+// program's variables set. It changes the process's environment, so such a test cannot run beside another.
+func alone(t *testing.T) (home string) {
 	t.Helper()
 
-	viper.Reset()
-	t.Cleanup(viper.Reset)
-
-	home, wd = t.TempDir(), t.TempDir()
+	home = t.TempDir()
 	t.Setenv("HOME", home)
-	t.Chdir(wd)
-	t.Setenv(configEnv, "")
-	for _, env := range envNames {
-		t.Setenv(env, "")
-	}
-
-	return home, wd
-}
-
-// load drives the real flag wiring with these command-line arguments, after whatever the test put in the environment and the settings files.
-func load(t *testing.T, args ...string) (*FlagData, error) {
-	t.Helper()
 
 	root := &cobra.Command{Use: testUse}
-	if err := configureFlags(root); err != nil {
-		t.Fatalf("configureFlags: %v", err)
+	configureFlags(root, settingsFrom)
+	root.PersistentFlags().VisitAll(func(fl *pflag.Flag) { t.Setenv(envName(fl.Name), "") })
+
+	return home
+}
+
+// load reads a command line as the program does and fills the rest of the settings from the environment given and the settings file in home.
+// Reading the settings is go-kt's and tested there; what is tested here is that every setting of this program is read that way.
+func load(t *testing.T, home string, env map[string]string, args ...string) (*FlagData, error) {
+	t.Helper()
+
+	from := settingsFrom
+	from.Home = home
+	from.Getenv = func(name string) (string, bool) {
+		value, set := env[name]
+
+		return value, set
 	}
 
+	root := &cobra.Command{Use: testUse}
+	f, fill := configureFlags(root, from)
 	if err := root.ParseFlags(args); err != nil {
 		t.Fatalf("ParseFlags: %v", err)
 	}
 
-	if err := loadConfig(); err != nil {
-		return nil, err
-	}
-
-	return GetFlags(), nil
-}
-
-// must is load for a test that expects the settings to be read.
-func must(t *testing.T, args ...string) *FlagData {
-	t.Helper()
-
-	f, err := load(t, args...)
-	if err != nil {
-		t.Fatalf("loadConfig: %v", err)
-	}
-
-	return f
+	return f, fill()
 }
 
 func write(t *testing.T, dir, name, body string) string {
@@ -89,12 +74,14 @@ func write(t *testing.T, dir, name, body string) string {
 
 // With nothing set the page is served where the README says, the server is asked as often as it says, and the tasks of the last 8 days are read:
 // these are what a dashboard's scrape interval and an example compose file are written against.
-//
-//nolint:paralleltest // viper is global state; these mutate it
 func TestDefaults(t *testing.T) {
-	alone(t)
+	t.Parallel()
 
-	f := must(t)
+	f, err := load(t, t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	every, err := f.intervals()
 	if err != nil || f.Listen != ":9097" || every[poll.AreaSystem] != 30*time.Second || every[poll.AreaJobs] != time.Minute || every[poll.AreaSnapshots] != 5*time.Minute || f.TaskWindow != 8*24*time.Hour {
 		t.Errorf("defaults = %s, every %s, %s and %s (%v), tasks read %s back; want :9097, 30s, 1m, 5m and 192h", f.Listen, every[poll.AreaSystem], every[poll.AreaJobs], every[poll.AreaSnapshots], err, f.TaskWindow)
@@ -105,109 +92,65 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
-// Every setting has an environment variable, which is how a container is configured.
-func TestEveryFlagHasAnEnvironmentVariable(t *testing.T) {
-	alone(t)
+// Every setting is read from a flag, from the environment, which is how a container is given it, and from the settings file in the home folder.
+// A flag beats the environment, and the environment the file.
+func TestEverySettingIsReadFromAFlagTheEnvironmentAndTheHomeFile(t *testing.T) {
+	t.Parallel()
 
-	t.Setenv("PBS_EXPORTER_SERVER", testServer)
-	t.Setenv("PBS_EXPORTER_TOKEN_ID", testTokenID)
-	t.Setenv("PBS_EXPORTER_TOKEN_SECRET", testSecret)
-	t.Setenv("PBS_EXPORTER_FINGERPRINT", "AB:CD")
-	t.Setenv("PBS_EXPORTER_CA_FILE", "/etc/authority.pem")
-	t.Setenv("PBS_EXPORTER_SKIP_CERTIFICATE_CHECK", "true")
-	t.Setenv("PBS_EXPORTER_LISTEN", "127.0.0.1:9000")
-	t.Setenv("PBS_EXPORTER_LABELS", "hostname=pbs")
-	t.Setenv("PBS_EXPORTER_METRICS", "datastores,jobs")
-	t.Setenv("PBS_EXPORTER_SKIP", "jobs")
-	t.Setenv("PBS_EXPORTER_INTERVALS", "snapshots=30m")
-	t.Setenv("PBS_EXPORTER_TASK_WINDOW", "48h")
-
+	given := map[string]string{"server": testServer, "token-id": testTokenID, "token-secret": testSecret, "fingerprint": "AB:CD", "ca-file": "/etc/authority.pem", "skip-certificate-check": "true", "listen": "127.0.0.1:9000", "labels": "hostname=pbs", "metrics": "datastores,jobs", "skip": "jobs", "intervals": "snapshots=30m", "task-window": "48h"}
 	want := FlagData{Server: testServer, TokenID: testTokenID, TokenSecret: testSecret, Fingerprint: "AB:CD", CAFile: "/etc/authority.pem", SkipCertificateCheck: true, Listen: "127.0.0.1:9000", Labels: "hostname=pbs", Metrics: "datastores,jobs", Skip: "jobs", Intervals: "snapshots=30m", TaskWindow: 48 * time.Hour}
-	if got := *must(t); got != want {
-		t.Errorf("from the environment = %+v, want %+v", got, want)
-	}
 
+	// a setting added to the program and not here would go untested; --config and --log are go-kt's own, and tested there
 	root := &cobra.Command{Use: testUse}
-	if err := configureFlags(root); err != nil {
-		t.Fatal(err)
-	}
-
+	configureFlags(root, settingsFrom)
 	root.PersistentFlags().VisitAll(func(fl *pflag.Flag) {
-		if _, ok := envNames[fl.Name]; !ok && fl.Name != "config" {
-			t.Errorf("--%s has no environment variable", fl.Name)
+		if _, ok := given[fl.Name]; !ok && fl.Name != settings.ConfigFlag && fl.Name != settings.LogFlag {
+			t.Errorf("--%s is not among the settings read here", fl.Name)
 		}
 	})
-}
 
-// A flag beats the environment, which beats a settings file: a container overrides what an image holds, and a command line overrides both.
-func TestFlagThenEnvironmentThenFile(t *testing.T) {
-	home, _ := alone(t)
-	write(t, home, ".pbs-exporter", "SERVER=from-file\nTOKEN_SECRET=from-file\nINTERVALS=snapshots=30m\nSKIP_CERTIFICATE_CHECK=true\nTASK_WINDOW=24h\nLISTEN=:9000\n")
-
-	f := must(t)
-	if f.Server != "from-file" || f.TokenSecret != "from-file" || f.Intervals != "snapshots=30m" || !f.SkipCertificateCheck || f.TaskWindow != 24*time.Hour || f.Listen != ":9000" {
-		t.Errorf("from the file = %+v, want every setting it holds, the ones of several words included", f)
+	args, lines := make([]string, 0, len(given)), make([]string, 0, len(given))
+	env := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(given)) {
+		args = append(args, "--"+name+"="+given[name])
+		env[envName(name)] = given[name]
+		lines = append(lines, strings.TrimPrefix(envName(name), settingsFrom.Prefix+"_")+"="+given[name])
 	}
 
-	viper.Reset()
-	t.Setenv("PBS_EXPORTER_SERVER", "from-env")
-	t.Setenv("PBS_EXPORTER_INTERVALS", "jobs=5m")
-	f = must(t)
-	if f.Server != "from-env" || f.Intervals != "jobs=5m" || f.TokenSecret != "from-file" {
-		t.Errorf("with the environment = %+v, want it over the file, and the file for the rest", f)
+	home := t.TempDir()
+	write(t, home, ".pbs-exporter", strings.Join(lines, "\n")+"\n")
+
+	for way, from := range map[string]struct {
+		home string
+		env  map[string]string
+		args []string
+	}{
+		"flags":           {t.TempDir(), nil, args},
+		"the environment": {t.TempDir(), env, nil},
+		"the home file":   {home, nil, nil},
+	} {
+		if got, err := load(t, from.home, from.env, from.args...); err != nil || *got != want {
+			t.Errorf("from %s = %+v (%v), want %+v", way, got, err, want)
+		}
 	}
 
-	viper.Reset()
-	f = must(t, "--server", "from-flag", "--intervals", "system=10s")
-	if f.Server != "from-flag" || f.Intervals != "system=10s" {
-		t.Errorf("with flags = %+v, want them over the environment", f)
-	}
-}
-
-// A .pbs-exporter in the working directory is found before the one in $HOME, and neither being there is not an error.
-//
-//nolint:paralleltest // viper is global state; these mutate it
-func TestSettingsFilePrecedence(t *testing.T) {
-	home, wd := alone(t)
-
-	if f := must(t); f.Server != "" {
-		t.Errorf("server = %q with no settings file, want none", f.Server)
-	}
-
-	viper.Reset()
-	write(t, home, ".pbs-exporter", "SERVER=from-home\n")
-	if f := must(t); f.Server != "from-home" {
-		t.Errorf("server = %q, want the one in $HOME", f.Server)
-	}
-
-	viper.Reset()
-	write(t, wd, ".pbs-exporter", "SERVER=from-here\n")
-	if f := must(t); f.Server != "from-here" {
-		t.Errorf("server = %q, want the working directory's over $HOME's", f.Server)
+	f, err := load(t, home, map[string]string{"PBS_EXPORTER_SERVER": "from-env", "PBS_EXPORTER_LISTEN": ":1"}, "--server", "from-flag")
+	if err != nil || f.Server != "from-flag" || f.Listen != ":1" || f.TokenID != testTokenID {
+		t.Errorf("with all three = %+v (%v), want the flag over the environment, and the environment over the file", f, err)
 	}
 }
 
-// A settings file that is named is the only one read, and one that cannot be read is an error: a run told where its settings are must not come
-// up with someone else's, or with none.
-func TestANamedSettingsFile(t *testing.T) {
-	home, _ := alone(t)
-	write(t, home, ".pbs-exporter", "SERVER=from-home\n")
-	named := write(t, home, "other.env", "TOKEN_ID=from-named\n")
+// A name in the settings file that is no setting stops the start, naming it and the file and never a value: a setting misnamed would otherwise
+// do nothing and say nothing.
+func TestANameInTheSettingsFileThatIsNoSettingStopsTheStart(t *testing.T) {
+	t.Parallel()
 
-	f := must(t, "--config", named)
-	if f.TokenID != "from-named" || f.Server != "" {
-		t.Errorf("with --config = %+v, want the named file and nothing of $HOME's", f)
-	}
+	home := t.TempDir()
+	path := write(t, home, ".pbs-exporter", "SERVER="+testServer+"\nTOKEN_PASSWORD="+testSecret+"\n")
 
-	viper.Reset()
-	t.Setenv(configEnv, "~/other.env")
-	if f := must(t); f.TokenID != "from-named" {
-		t.Errorf("with %s=~/other.env the token = %q, want the named file's", configEnv, f.TokenID)
-	}
-
-	viper.Reset()
-	if _, err := load(t, "--config", filepath.Join(home, "missing.env")); err == nil || !strings.Contains(err.Error(), "missing.env") {
-		t.Errorf("a named file that is not there = %v, want an error naming it", err)
+	_, err := load(t, home, nil)
+	if err == nil || !strings.Contains(err.Error(), "TOKEN_PASSWORD in "+path+" names no setting") || strings.Contains(err.Error(), testSecret) {
+		t.Errorf("a file holding TOKEN_PASSWORD = %v, want the start stopped naming it and the file, and not the secret", err)
 	}
 }
 

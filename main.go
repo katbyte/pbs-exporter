@@ -10,17 +10,8 @@ import (
 )
 
 func main() {
-	// the log level comes from PBS_EXPORTER_LOG; read it once here, before anything logs
-	clog.SetLevelFromEnv("PBS_EXPORTER_LOG")
-
-	cmd, err := cli.Make()
-	if err != nil {
-		clog.Log.Error(color.Sprintf("<red>pbs-exporter: building cmd</> %v", err))
-
-		os.Exit(1)
-	}
-
-	if err := cmd.Execute(); err != nil {
+	// how much is logged is a setting: making the command reads PBS_EXPORTER_LOG, and a command that reads its settings --log and the file
+	if err := cli.Make().Execute(); err != nil {
 		clog.Log.Error(color.Sprintf("<red>pbs-exporter:</> %v", err))
 
 		os.Exit(1)

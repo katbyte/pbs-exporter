@@ -27,12 +27,12 @@ func started() {
 	clog.Log.Infof("starting %s %s", toolName, versionSaid())
 }
 
-func Make() (*cobra.Command, error) {
+func Make() *cobra.Command {
 	return makeWith(connect)
 }
 
 // makeWith is Make with the server's client made by connect, so a test can stand in for a backup server.
-func makeWith(connect connector) (*cobra.Command, error) {
+func makeWith(connect connector) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "pbs-exporter [command]",
 		Short: "pbs-exporter reports how a Proxmox Backup Server and its backups are doing as a Prometheus metrics page",
@@ -46,6 +46,8 @@ Complete documentation is available at https://github.com/katbyte/pbs-exporter`,
 			return nil
 		},
 	}
+
+	f, load := configureFlags(root, settingsFrom)
 
 	root.AddCommand(&cobra.Command{
 		Use:           "version",
@@ -68,9 +70,12 @@ what would be reported.`,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SilenceUsage = true
+			// the settings say how much is logged, so they are filled before the first line is
+			if err := load(); err != nil {
+				return err
+			}
 			started()
 
-			f := GetFlags()
 			p, err := f.poller(connect)
 			if err != nil {
 				return err
@@ -86,13 +91,7 @@ what would be reported.`,
 		},
 	})
 
-	root.AddCommand(serveCmd(connect))
+	root.AddCommand(serveCmd(connect, f, load))
 
-	if err := configureFlags(root); err != nil {
-		return nil, fmt.Errorf("unable to configure flags: %w", err)
-	}
-	// the settings file is read once the flags are parsed, since a flag can name it; before any command's own checks, which read what it holds
-	root.PersistentPreRunE = func(*cobra.Command, []string) error { return loadConfig() }
-
-	return root, nil
+	return root
 }

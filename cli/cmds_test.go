@@ -30,10 +30,7 @@ func stood(pbs *polltest.PBS) connector {
 func program(t *testing.T, connect connector, args ...string) (*cobra.Command, *bytes.Buffer) {
 	t.Helper()
 
-	root, err := makeWith(connect)
-	if err != nil {
-		t.Fatalf("makeWith: %v", err)
-	}
+	root := makeWith(connect)
 
 	var out bytes.Buffer
 	root.SetOut(&out)
@@ -69,14 +66,33 @@ func some() *polltest.PBS {
 	}
 }
 
-//nolint:paralleltest // viper is global state; Make mutates it
+// A settings file with a name in it that is no setting stops print before the server is asked anything. version reads no setting, so it still
+// runs beside that file.
+//
+//nolint:paralleltest // alone sets the process's environment
+func TestAWrongSettingsFileStopsOnlyACommandThatReadsSettings(t *testing.T) {
+	home := alone(t)
+	write(t, home, ".pbs-exporter", "SEVER="+testServer+"\n")
+
+	pbs := some()
+	if _, err := run(t, stood(pbs), to("print")...); err == nil || !strings.Contains(err.Error(), "SEVER") || !strings.Contains(err.Error(), "names no setting") {
+		t.Errorf("print beside a settings file holding SEVER = %v, want it stopped naming SEVER", err)
+	}
+
+	if n := pbs.Asked(polltest.System); n != 0 {
+		t.Errorf("the server was asked about itself %d times, want it not asked at all", n)
+	}
+
+	if out, err := run(t, stood(pbs), "version"); err != nil || !strings.Contains(out, toolName) {
+		t.Errorf("version beside that file = %q, %v; want it to run", out, err)
+	}
+}
+
+//nolint:paralleltest // alone sets the process's environment
 func TestMakeBuildsTheCommands(t *testing.T) {
 	alone(t)
 
-	root, err := Make()
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := Make()
 
 	for _, name := range []string{"version", "print", "serve"} {
 		if c, _, err := root.Find([]string{name}); err != nil || c.Name() != name {
@@ -95,7 +111,7 @@ func TestMakeBuildsTheCommands(t *testing.T) {
 // version says a release's tag and the commit it was built from. A local build's version says how far past the tag it is and at which commit, so
 // the commit is not said twice.
 //
-//nolint:paralleltest // viper is global state; Make mutates it, and the version is set here
+//nolint:paralleltest // alone sets the process's environment, and the version is set here
 func TestVersionCommand(t *testing.T) {
 	stamped, commit := version.Version, version.GitCommit
 	t.Cleanup(func() { version.Version, version.GitCommit = stamped, commit })
@@ -117,7 +133,7 @@ func TestVersionCommand(t *testing.T) {
 
 // print and serve say which version is running before anything else, so a log says what wrote it, even when the settings then turn out wrong.
 //
-//nolint:paralleltest // viper is global state; Make mutates it, and the log is captured here
+//nolint:paralleltest // alone sets the process's environment, and the log is captured here
 func TestStartingSaysTheVersion(t *testing.T) {
 	var log bytes.Buffer
 	level, out := clog.Log.GetLevel(), clog.Log.Out
@@ -142,7 +158,7 @@ func TestStartingSaysTheVersion(t *testing.T) {
 
 // With no command the program says where the help is rather than serving or failing.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestNoCommandPointsAtHelp(t *testing.T) {
 	alone(t)
 
@@ -154,7 +170,7 @@ func TestNoCommandPointsAtHelp(t *testing.T) {
 
 // print asks every question once and writes the page a scrape would read.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestPrintWritesThePage(t *testing.T) {
 	alone(t)
 
@@ -186,7 +202,7 @@ func TestPrintWritesThePage(t *testing.T) {
 // as it does from every part. Left out, how the asking goes has no readings on the page, and whether the server is up still has one. A word that
 // names no group stops the program before it connects.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestMetricsAndSkipSayWhatIsAsked(t *testing.T) {
 	for _, c := range []struct {
 		args    []string
@@ -238,7 +254,7 @@ func TestMetricsAndSkipSayWhatIsAsked(t *testing.T) {
 
 // Labels asked for are on every reading, the one that says which build wrote the page included, beside the labels a reading has of its own.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestLabelsGoOnEveryReading(t *testing.T) {
 	alone(t)
 
@@ -263,7 +279,7 @@ func TestLabelsGoOnEveryReading(t *testing.T) {
 // A label that cannot be used stops both commands before the server is asked anything, and the error says which label and which setting: one not
 // written name=value, one a store would not take, and one named as a reading's own label is.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestALabelThatCannotBeUsed(t *testing.T) {
 	for labels, want := range map[string]string{"hostname": "hostname", "9lives=cat": "9lives", "datastore=backups": "datastore", "hostname=": "hostname"} {
 		for _, command := range []string{"print", "serve"} {
@@ -285,7 +301,7 @@ func TestALabelThatCannotBeUsed(t *testing.T) {
 // print is also the check that the address and the token work, so a server that does not answer makes it fail, with the page still printed to show
 // what that looks like. One question refused is a failure too, with the rest of the page still there.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestPrintFailsWhenTheServerDoesNotAnswer(t *testing.T) {
 	alone(t)
 
@@ -318,7 +334,7 @@ func TestPrintFailsWhenTheServerDoesNotAnswer(t *testing.T) {
 
 // With no server, token or secret named there is nothing to ask, and both commands say which variable names it rather than serve an empty page.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestACommandNeedsAServerAndAToken(t *testing.T) {
 	for _, command := range []string{"print", "serve"} {
 		for given, missing := range map[string]string{ //nolint:gosec // G101: the names of settings, not credentials
@@ -423,7 +439,7 @@ func served(t *testing.T, addr string, want ...string) string {
 
 // serve is the whole program: it polls the server, serves what it said, and stops cleanly when told to.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestServe(t *testing.T) {
 	alone(t)
 
@@ -456,7 +472,7 @@ func TestServe(t *testing.T) {
 
 // A port that is already taken stops the program with the address in the error, and the polling it had started stops with it.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestServeSaysWhenThePortIsTaken(t *testing.T) {
 	alone(t)
 
@@ -483,17 +499,14 @@ func TestServeSaysWhenThePortIsTaken(t *testing.T) {
 func printed(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 
-	root, err := Make()
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := Make()
 
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(io.Discard)
 	root.SetArgs(append([]string{"print"}, args...))
 
-	err = root.ExecuteContext(t.Context())
+	err := root.ExecuteContext(t.Context())
 
 	return out.String(), err
 }
@@ -501,7 +514,7 @@ func printed(t *testing.T, args ...string) (string, error) {
 // The program as it is shipped, against a server that speaks the API: it sends the token over https, knowing the server by its certificate's
 // fingerprint, asks only to read, and the page holds what the saved answers say and when the certificate runs out. The secret is on the page nowhere.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestPrintAgainstAServerThatSpeaksTheAPI(t *testing.T) {
 	alone(t)
 
@@ -558,7 +571,7 @@ func TestPrintAgainstAServerThatSpeaksTheAPI(t *testing.T) {
 
 // With the log turned all the way up every question and answer is written down, and the secret must not be in it.
 //
-//nolint:paralleltest // viper is global state; Make mutates it, and the log is captured here
+//nolint:paralleltest // alone sets the process's environment, and the log is captured here
 func TestATraceNeverShowsTheSecret(t *testing.T) {
 	alone(t)
 
@@ -594,7 +607,7 @@ func TestATraceNeverShowsTheSecret(t *testing.T) {
 // server is down on the page, and the secret is in neither what it printed nor what it said went wrong. A server not known to be the one named is
 // never sent the token.
 //
-//nolint:paralleltest // viper is global state; Make mutates it
+//nolint:paralleltest // alone sets the process's environment
 func TestPrintAgainstAServerThatWillNotLetItIn(t *testing.T) {
 	for name, args := range map[string]func(s, other *pbstest.Server) []string{
 		"a wrong secret": func(s, _ *pbstest.Server) []string {
