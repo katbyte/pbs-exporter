@@ -168,7 +168,7 @@ func (s *Server) Tasks(ctx context.Context) (poll.Tasks, error) {
 			continue
 		}
 
-		b := poll.BackupTask{Datastore: store, Namespace: ns, Type: kind, ID: id, Result: res, Ended: at(t.Endtime)}
+		b := poll.BackupTask{Datastore: store, Namespace: ns, Type: kind, ID: id, Result: res, Ended: at(t.Endtime), Took: max(time.Duration(t.Endtime-t.Starttime)*time.Second, 0)}
 		key := [4]string{store, ns, kind, id}
 		if n, seen := newest[key]; !seen {
 			newest[key] = len(out.Backups)

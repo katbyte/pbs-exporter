@@ -16,10 +16,11 @@ const (
 	Groups     = "groups"
 	Jobs       = "jobs"
 	Tasks      = "tasks"
+	Updates    = "updates"
 )
 
 // Questions is the questions put about each area.
-var Questions = map[poll.Area][]string{poll.AreaSystem: {System}, poll.AreaDatastores: {Datastores}, poll.AreaSnapshots: {Groups}, poll.AreaJobs: {Jobs}, poll.AreaTasks: {Tasks}}
+var Questions = map[poll.Area][]string{poll.AreaSystem: {System}, poll.AreaDatastores: {Datastores}, poll.AreaSnapshots: {Groups}, poll.AreaJobs: {Jobs}, poll.AreaTasks: {Tasks}, poll.AreaUpdates: {Updates}}
 
 // PBS answers each question with the value set for it. The zero value is a server with nothing on it; set the fields before it is polled.
 type PBS struct {
@@ -28,6 +29,7 @@ type PBS struct {
 	GroupsAnswer     []poll.Group
 	JobsAnswer       []poll.Job
 	TasksAnswer      poll.Tasks
+	UpdatesAnswer    int
 
 	// Slow is how long every question takes to answer, or until the context ends if that is sooner.
 	Slow time.Duration
@@ -98,4 +100,8 @@ func (s *PBS) Jobs(ctx context.Context) ([]poll.Job, error) {
 
 func (s *PBS) Tasks(ctx context.Context) (poll.Tasks, error) {
 	return s.TasksAnswer, s.answer(ctx, Tasks)
+}
+
+func (s *PBS) Updates(ctx context.Context) (int, error) {
+	return s.UpdatesAnswer, s.answer(ctx, Updates)
 }

@@ -44,14 +44,14 @@ func ran() map[poll.Area]poller.Round {
 }
 
 // pbs is a server that has answered everything. It has a datastore in use and filling, one on a disk not plugged in, and one in read-only
-// maintenance. Its groups have snapshots verified, failed and never checked, one is in a namespace, and one is protected. It has a job of every kind,
-// one running, one with warnings and one failed, and a backup that failed for a guest with no snapshot at all.
+// maintenance. Its groups have snapshots verified, failed and never checked, one is in a namespace, one is protected and one encrypted. It has a job
+// of every kind, one running, one with warnings and one failed, a backup that failed for a guest with no snapshot at all, and two updates waiting.
 func pbs() *fixed {
 	now := time.Now()
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 
 	return &fixed{
-		System: answered(poll.System{Version: "4.2.8"}),
+		System: answered(poll.System{Version: "4.2.8", CertificateExpires: now.Add(300 * day)}),
 		Datastores: answered([]poll.Datastore{
 			{Name: "backups", Backend: "filesystem", MountStatus: "nonremovable", Maintenance: poll.NoMaintenance, Size: new(16 * tib), Used: new(2 * tib), Available: new(14 * tib), FullAt: now.Add(400 * day), GC: &poll.GC{DiskBytes: 2 * tib, IndexBytes: 31 * tib, DiskChunks: 1650211, RemovedBytes: 48 * gib, PendingBytes: 3 * gib, BadChunks: 2}},
 			{Name: "usb", Backend: "filesystem", MountStatus: "notmounted", Maintenance: poll.NoMaintenance, Unreadable: true},
@@ -59,10 +59,10 @@ func pbs() *fixed {
 		}),
 		Groups: answered([]poll.Group{
 			{Datastore: "backups", Type: "vm", ID: "100", Name: "web", Snapshots: map[string]int{poll.VerifiedOK: 2, poll.NotVerified: 1}, Protected: 1, Newest: poll.Snapshot{At: ago(10 * time.Hour), Size: new(34 * gib), Verification: poll.NotVerified}, Oldest: ago(58 * time.Hour)},
-			{Datastore: "backups", Type: "vm", ID: "101", Name: "files", Snapshots: map[string]int{poll.VerifyFailed: 1, poll.VerifiedOK: 1}, Newest: poll.Snapshot{At: ago(11 * time.Hour), Size: new(120 * gib), Verification: poll.VerifyFailed}, Oldest: ago(35 * time.Hour)},
+			{Datastore: "backups", Type: "vm", ID: "101", Name: "files", Snapshots: map[string]int{poll.VerifyFailed: 1, poll.VerifiedOK: 1}, Newest: poll.Snapshot{At: ago(11 * time.Hour), Size: new(120 * gib), Verification: poll.VerifyFailed, Verified: ago(10*time.Hour + 30*time.Minute)}, Oldest: ago(35 * time.Hour)},
 			{Datastore: "backups", Type: "ct", ID: "200", Name: "dns", Snapshots: map[string]int{poll.VerifiedOK: 1, poll.NotVerified: 1}, Newest: poll.Snapshot{At: ago(12 * time.Hour), Size: new(2 * gib), Verification: poll.NotVerified}, Oldest: ago(36 * time.Hour)},
 			{Datastore: "backups", Namespace: "lab", Type: "vm", ID: "100", Name: "lab-web", Snapshots: map[string]int{poll.NotVerified: 1}, Newest: poll.Snapshot{At: ago(3 * day), Size: new(8 * gib), Verification: poll.NotVerified}, Oldest: ago(3 * day)},
-			{Datastore: "archive", Type: "vm", ID: "300", Name: "old-mail", Snapshots: map[string]int{poll.VerifiedOK: 1}, Newest: poll.Snapshot{At: ago(200 * day), Size: new(60 * gib), Verification: poll.VerifiedOK}, Oldest: ago(200 * day)},
+			{Datastore: "archive", Type: "vm", ID: "300", Name: "old-mail", Snapshots: map[string]int{poll.VerifiedOK: 1}, Newest: poll.Snapshot{At: ago(200 * day), Size: new(60 * gib), Verification: poll.VerifiedOK, Verified: ago(199 * day), Encrypted: true}, Oldest: ago(200 * day)},
 		}),
 		Jobs: answered([]poll.Job{
 			{Kind: poll.GCJob, ID: "backups", Datastore: "backups", Scheduled: true, Next: now.Add(15 * time.Hour), LastRun: &poll.Run{Result: poll.ResultOK, Ended: ago(9 * time.Hour), Took: 312 * time.Second, Timed: true}},
@@ -76,12 +76,13 @@ func pbs() *fixed {
 			Running: map[string]int{"backup": 1, "verificationjob": 1},
 			Ended:   map[string]map[string]int{"backup": {poll.ResultOK: 3, poll.ResultError: 2}, "syncjob": {poll.ResultError: 1}, "reader": {poll.ResultOK: 1}, "verify": {poll.ResultUnknown: 1}},
 			Backups: []poll.BackupTask{
-				{Datastore: "backups", Type: "vm", ID: "102", Result: poll.ResultError, Ended: ago(6 * time.Hour)},
-				{Datastore: "backups", Type: "vm", ID: "100", Result: poll.ResultOK, Ended: ago(10 * time.Hour)},
-				{Datastore: "backups", Type: "vm", ID: "101", Result: poll.ResultUnknown, Ended: ago(11 * time.Hour)},
+				{Datastore: "backups", Type: "vm", ID: "102", Result: poll.ResultError, Ended: ago(6 * time.Hour), Took: 20 * time.Second},
+				{Datastore: "backups", Type: "vm", ID: "100", Result: poll.ResultOK, Ended: ago(10 * time.Hour), Took: 10 * time.Minute},
+				{Datastore: "backups", Type: "vm", ID: "101", Result: poll.ResultUnknown, Ended: ago(11 * time.Hour), Took: 25 * time.Minute},
 			},
 		}),
-		Rounds: ran(),
+		Updates: answered(2),
+		Rounds:  ran(),
 	}
 }
 
@@ -271,7 +272,7 @@ func TestGroupsAndSnapshotsAreCountedByDatastore(t *testing.T) {
 	absent(t, got, `pbs_datastore_groups{datastore="usb"`)
 }
 
-// Each group's snapshots by how they verified, and its newest snapshot: when, how big, and how its verify went, as one of each way it can.
+// Each group's snapshots by how they verified, and its newest snapshot: when, how big, whether it is encrypted, and how and when its verify went.
 func TestEachGroupAndItsNewestSnapshot(t *testing.T) {
 	t.Parallel()
 
@@ -292,15 +293,24 @@ func TestEachGroupAndItsNewestSnapshot(t *testing.T) {
 	is(t, got, "pbs_group_last_backup_verification", with(web, "state", "none"), 1)
 	is(t, got, "pbs_group_last_backup_verification", with(web, "state", "ok"), 0)
 
+	is(t, got, "pbs_group_last_backup_encrypted", web, 0)
+	absent(t, got, `pbs_group_last_backup_verified_timestamp_seconds{datastore="backups",id="100",name="web",namespace=""`)
+
 	files := map[string]string{"datastore": "backups", "id": "101", "name": "files"}
 	is(t, got, "pbs_group_last_backup_verification", with(files, "state", "failed"), 1)
+
+	s := pbs()
+	old := s.Groups.Value[4].Newest
+	got = write(t, s)
+	is(t, got, "pbs_group_last_backup_encrypted", map[string]string{"datastore": "archive", "id": "300"}, 1)
+	is(t, got, "pbs_group_last_backup_verified_timestamp_seconds", map[string]string{"datastore": "archive", "id": "300"}, seconds(old.Verified))
 
 	lab := map[string]string{"datastore": "backups", "namespace": "lab", "id": "100"}
 	is(t, got, "pbs_group_last_backup_size_bytes", lab, float64(8*gib))
 }
 
-// The newest backup of each group says whether it failed, under the group's name when it has snapshots: one that failed for a guest never backed up
-// has no name to give, and is on the page all the same.
+// The newest backup of each group says whether it failed and how long it took, under the group's name when it has snapshots: one that failed for a
+// guest never backed up has no name to give, and is on the page all the same.
 func TestAFailedBackupShowsOnItsGroup(t *testing.T) {
 	t.Parallel()
 
@@ -309,6 +319,8 @@ func TestAFailedBackupShowsOnItsGroup(t *testing.T) {
 	is(t, got, "pbs_group_last_backup_task_failed", map[string]string{"id": "102", "name": ""}, 1)
 	is(t, got, "pbs_group_last_backup_task_failed", map[string]string{"id": "100", "namespace": "", "name": "web"}, 0)
 	is(t, got, "pbs_group_last_backup_task_failed", map[string]string{"id": "101", "name": "files"}, 1)
+	is(t, got, "pbs_group_last_backup_task_duration_seconds", map[string]string{"id": "100", "namespace": "", "name": "web"}, 600)
+	is(t, got, "pbs_group_last_backup_task_duration_seconds", map[string]string{"id": "102"}, 20)
 
 	// without the groups, the backups are still on the page, with no names
 	s := pbs()
@@ -396,11 +408,35 @@ func TestEveryKindIsWrittenWhenThereIsNoneOfIt(t *testing.T) {
 	}
 }
 
-// pbs_up is written once the server has been asked about itself, with what version it is when it said.
-func TestUpAndTheVersion(t *testing.T) {
+// pbs_up is written once the server has been asked about itself, with what version it is and when its certificate runs out when it said.
+func TestUpTheVersionAndTheCertificate(t *testing.T) {
 	t.Parallel()
 
-	got := write(t, pbs())
+	s := pbs()
+	got := write(t, s)
 	is(t, got, "pbs_up", nil, 1)
 	is(t, got, "pbs_server_info", map[string]string{"version": "4.2.8"}, 1)
+	is(t, got, "pbs_certificate_expiry_timestamp_seconds", nil, seconds(s.System.Value.CertificateExpires))
+
+	s.System.Value.CertificateExpires = time.Time{}
+	absent(t, write(t, s), "pbs_certificate_expiry_timestamp_seconds")
+}
+
+// How many updates wait, 0 among them, and nothing when the server has not said.
+func TestUpdates(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	is(t, write(t, s), "pbs_updates_pending", nil, 2)
+
+	s.Updates = answered(0)
+	is(t, write(t, s), "pbs_updates_pending", nil, 0)
+
+	s.Updates = poller.Answer[int]{}
+	absent(t, write(t, s), "pbs_updates_pending")
+}
+
+// seconds is a moment as the page writes it.
+func seconds(t time.Time) float64 {
+	return float64(t.UnixMilli()) / 1000
 }

@@ -29,6 +29,8 @@ type Options struct {
 	// TaskWindow is how far back the list of tasks is read: how long a backup that failed goes on being said to have failed when none has been
 	// taken since. Zero is DefaultTaskWindow.
 	TaskWindow time.Duration
+	// Certificate is the transport under the client that watches the server's certificate, nil for none.
+	Certificate *Certificate
 	// Now is the clock, for a test; nil is the machine's own.
 	Now func() time.Time
 }
@@ -69,14 +71,29 @@ func New(api *pbs.Client, o Options) *Server {
 	return &Server{api: api, o: o, lastRuns: map[string]*poll.Run{}, wrote: map[string]written{}}
 }
 
-// System asks which server answers.
+// System asks which server answers, and when the certificate it answered with runs out.
 func (s *Server) System(ctx context.Context) (poll.System, error) {
 	v, err := client.Record(s.api.GetVersion(ctx))
 	if err != nil {
 		return poll.System{}, err
 	}
 
-	return poll.System{Version: fullVersion(v.Version, v.Release)}, nil
+	sys := poll.System{Version: fullVersion(v.Version, v.Release)}
+	if s.o.Certificate != nil {
+		sys.CertificateExpires = s.o.Certificate.Expires()
+	}
+
+	return sys, nil
+}
+
+// Updates asks how many updates wait to be installed. The server looks for them once a day, and is not asked to look again.
+func (s *Server) Updates(ctx context.Context) (int, error) {
+	updates, err := s.api.GetNodesByNodeAptUpdate(ctx, pbs.Node)
+	if err != nil {
+		return 0, err
+	}
+
+	return len(updates.Answer), nil
 }
 
 // Datastores asks for every datastore the token may see and how full each one is. The two answers are put together by the datastore's name.
@@ -244,7 +261,7 @@ func gather(store, ns string, snapshots []snapshot) []poll.Group {
 		if !seen {
 			n = len(out)
 			at[key] = n
-			out = append(out, poll.Group{Datastore: store, Namespace: ns, Type: snap.BackupType, ID: snap.BackupId, Snapshots: map[string]int{}, Newest: poll.Snapshot{At: unix(snap.BackupTime), Size: snapshotSize(snap.Size), Verification: verification(snap)}})
+			out = append(out, poll.Group{Datastore: store, Namespace: ns, Type: snap.BackupType, ID: snap.BackupId, Snapshots: map[string]int{}, Newest: poll.Snapshot{At: unix(snap.BackupTime), Size: snapshotSize(snap.Size), Verification: verification(snap), Verified: verified(snap), Encrypted: encrypted(snap)}})
 		}
 
 		g := &out[n]
@@ -290,6 +307,40 @@ func verification(snap *snapshot) string {
 	}
 
 	return poll.NotVerified
+}
+
+// verified is when the last check of a snapshot started, and the zero time for one never checked.
+func verified(snap *snapshot) time.Time {
+	if snap.Verification == nil {
+		return time.Time{}
+	}
+
+	started, err := taskStart(snap.Verification.Upid)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return started
+}
+
+// manifest is the file in every snapshot that lists what is in it. It is signed, never encrypted, so it is not counted among the archives.
+const manifest = "index.json.blob"
+
+// encrypted says every archive in a snapshot is encrypted.
+func encrypted(snap *snapshot) bool {
+	var archives int
+	for _, f := range snap.Files {
+		if f.Filename == manifest {
+			continue
+		}
+
+		if f.CryptMode != "encrypt" {
+			return false
+		}
+		archives++
+	}
+
+	return archives > 0
 }
 
 // unix is a time the server gives in seconds since 1970.

@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -53,6 +54,24 @@ func asking(t *testing.T, s *pbstest.Server) *pbs.Client {
 	return c
 }
 
+// watching is a server asked through a client whose transport watches the stand-in's certificate, as the program's own does.
+func watching(t *testing.T, s *pbstest.Server) *server.Server {
+	t.Helper()
+
+	trust, err := httpc.Certificate{Fingerprint: s.Fingerprint()}.TLS()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	certificate := server.WatchCertificate(httpc.NewBaseTransport(httpc.Options{TLS: trust}))
+	c, err := pbs.Connect(s.URL, pbstest.TokenID+":"+pbstest.Secret, client.WithTransport(certificate))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return server.New(c, server.Options{Certificate: certificate, Now: func() time.Time { return now }})
+}
+
 // same fails the test when got is not want.
 func same[T comparable](t *testing.T, what string, got, want T) {
 	t.Helper()
@@ -71,15 +90,48 @@ func size(n *int64) string {
 	return strconv.FormatInt(*n, 10)
 }
 
+// The server's version, and when its certificate runs out as the transport under the client saw it: never, with nothing watching.
 func TestSystem(t *testing.T) {
 	t.Parallel()
 
-	got, err := stood(t, pbstest.New(t)).System(t.Context())
+	s := pbstest.New(t)
+	got, err := stood(t, s).System(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	same(t, "version", got.Version, "4.2.8")
+	same(t, "with nothing watching the certificate", got.CertificateExpires.IsZero(), true)
+
+	got, err = watching(t, s).System(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "when the certificate runs out", got.CertificateExpires, s.Certificate().NotAfter.UTC())
+	same(t, "before any answer", server.WatchCertificate(http.DefaultTransport).Expires().IsZero(), true)
+}
+
+// How many updates wait to be installed, none among them.
+func TestUpdates(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	got, err := stood(t, s).Updates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "updates", got, 2)
+	same(t, "asked", strings.Join(s.Paths(), " "), "nodes/localhost/apt/update")
+
+	s.Answer("nodes/localhost/apt/update", `{"data":[]}`)
+	got, err = stood(t, s).Updates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "updates when there are none", got, 0)
 }
 
 // Each datastore, with how full it is: one not mounted cannot say, and one whose estimate is past is not filling.
@@ -177,15 +229,44 @@ func TestGroups(t *testing.T) {
 	same(t, "the newest", web.Newest.At, ago(10*time.Hour))
 	same(t, "its size", size(web.Newest.Size), strconv.FormatInt(34*gib, 10))
 	same(t, "its verification", web.Newest.Verification, poll.NotVerified)
+	same(t, "so it has no time", web.Newest.Verified.IsZero(), true)
+	same(t, "it is not encrypted", web.Newest.Encrypted, false)
 	same(t, "the oldest", web.Oldest, ago(58*time.Hour))
 
 	files := got[3]
 	same(t, "a newest snapshot that failed its verify", files.Newest.Verification, poll.VerifyFailed)
+	same(t, "when that verify started", files.Newest.Verified, time.Unix(0x6B1F93F0, 0).UTC())
 	same(t, "snapshots that failed", files.Snapshots[poll.VerifyFailed], 1)
+
+	same(t, "an encrypted snapshot", got[5].Newest.Encrypted, true)
 
 	laptop := got[1]
 	same(t, "a snapshot with no size given", size(laptop.Newest.Size), "none")
 	same(t, "a group with one snapshot", laptop.Oldest, laptop.Newest.At)
+}
+
+// A snapshot is encrypted only when every archive in it is. The list of what is in it is only ever signed, so it does not count.
+func TestASnapshotIsEncryptedOnlyWhenEveryArchiveIs(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	s.Answer("admin/datastore/archive/snapshots", `{"data":[{"backup-type":"vm","backup-id":"1","backup-time":1,"files":[{"filename":"index.json.blob","crypt-mode":"sign-only"},{"filename":"a.fidx","crypt-mode":"encrypt"},{"filename":"b.pxar.didx","crypt-mode":"encrypt"}]},{"backup-type":"vm","backup-id":"2","backup-time":1,"files":[{"filename":"index.json.blob","crypt-mode":"sign-only"},{"filename":"a.fidx","crypt-mode":"encrypt"},{"filename":"b.fidx","crypt-mode":"none"}]},{"backup-type":"vm","backup-id":"3","backup-time":1,"files":[{"filename":"index.json.blob","crypt-mode":"sign-only"},{"filename":"a.fidx","crypt-mode":"sign-only"}]},{"backup-type":"vm","backup-id":"4","backup-time":1,"files":[{"filename":"index.json.blob","crypt-mode":"sign-only"}]},{"backup-type":"vm","backup-id":"5","backup-time":1,"files":[]}]}`)
+
+	got, err := stood(t, s).Groups(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encrypted := map[string]bool{}
+	for _, g := range got {
+		if g.Datastore == "archive" {
+			encrypted[g.ID] = g.Newest.Encrypted
+		}
+	}
+
+	if want := map[string]bool{"1": true, "2": false, "3": false, "4": false, "5": false}; !maps.Equal(encrypted, want) {
+		t.Errorf("encrypted %v, not %v", encrypted, want)
+	}
 }
 
 // A datastore that cannot be read costs only its own groups: the rest are kept, and the error says which one it was.
@@ -344,6 +425,8 @@ func TestTasks(t *testing.T) {
 	}
 
 	same(t, "when the newest backup of a group ended", got.Backups[1].Ended, ago(10*time.Hour-600*time.Second))
+	same(t, "how long it took", got.Backups[1].Took, 600*time.Second)
+	same(t, "how long one that failed took", got.Backups[0].Took, 20*time.Second)
 }
 
 // backupsOf is each backup a round of tasks found, as datastore:namespace:type/id:result.
@@ -501,10 +584,11 @@ func TestAQuestionThatFailsSaysSo(t *testing.T) {
 	t.Parallel()
 
 	for path, ask := range map[string]func(context.Context, *server.Server) error{
-		"version":                func(ctx context.Context, s *server.Server) error { _, err := s.System(ctx); return err },
-		"status/datastore-usage": func(ctx context.Context, s *server.Server) error { _, err := s.Datastores(ctx); return err },
-		"admin/prune":            func(ctx context.Context, s *server.Server) error { _, err := s.Jobs(ctx); return err },
-		"nodes/localhost/tasks":  func(ctx context.Context, s *server.Server) error { _, err := s.Tasks(ctx); return err },
+		"version":                    func(ctx context.Context, s *server.Server) error { _, err := s.System(ctx); return err },
+		"status/datastore-usage":     func(ctx context.Context, s *server.Server) error { _, err := s.Datastores(ctx); return err },
+		"admin/prune":                func(ctx context.Context, s *server.Server) error { _, err := s.Jobs(ctx); return err },
+		"nodes/localhost/tasks":      func(ctx context.Context, s *server.Server) error { _, err := s.Tasks(ctx); return err },
+		"nodes/localhost/apt/update": func(ctx context.Context, s *server.Server) error { _, err := s.Updates(ctx); return err },
 	} {
 		s := pbstest.New(t)
 		s.Fail(path, http.StatusForbidden)

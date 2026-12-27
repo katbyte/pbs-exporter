@@ -4,7 +4,9 @@ package acceptance_test
 
 import (
 	"cmp"
+	"crypto/tls"
 	"maps"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -12,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/katbyte/go-kt/httpc"
 	"github.com/katbyte/go-kt/prometheus/metrics"
 	"github.com/katbyte/go-kt/prometheus/metricstest"
 	"github.com/katbyte/pandorest/client"
@@ -76,6 +79,7 @@ type said struct {
 	Datastores map[string]string
 	Snapshots  map[string]map[string]int
 	Jobs       map[string]int
+	Updates    int
 }
 
 // ask is what the server says now.
@@ -129,7 +133,46 @@ func ask(t *testing.T, c *pbs.Client) said {
 	}
 	s.Jobs["sync"] = len(syncs.Answer)
 
+	updates, err := c.GetNodesByNodeAptUpdate(ctx, pbs.Node)
+	if err != nil {
+		t.Fatalf("asking the server under test for its updates: %v", err)
+	}
+	s.Updates = len(updates.Answer)
+
 	return s
+}
+
+// certificate is the certificate the server under test answers with, as the suite sees it for itself.
+func certificate(t *testing.T) time.Time {
+	t.Helper()
+
+	base, err := pbs.BaseURL(address)
+	if err != nil {
+		t.Fatalf("the address of the server under test: %v", err)
+	}
+
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatalf("the address of the server under test: %v", err)
+	}
+
+	trust, err := httpc.Certificate{Fingerprint: fingerprint}.TLS()
+	if err != nil {
+		t.Fatalf("the fingerprint of the server under test: %v", err)
+	}
+
+	conn, err := (&tls.Dialer{Config: trust}).DialContext(t.Context(), "tcp", u.Host)
+	if err != nil {
+		t.Fatalf("reaching the server under test: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+
+	tlsConn, ok := conn.(*tls.Conn)
+	if !ok {
+		t.Fatalf("the connection to the server under test is a %T", conn)
+	}
+
+	return tlsConn.ConnectionState().PeerCertificates[0].NotAfter
 }
 
 // unreadable is whether a datastore's maintenance keeps its backups from being read, as the server writes it: "offline", or "type=unmount,message=…".
@@ -174,9 +217,9 @@ func snapshotsIn(t *testing.T, c *pbs.Client, store string) map[string]int {
 	return counts
 }
 
-// The page says what the server says of itself when asked directly: its version, every datastore it has and whether each is mounted, how many
-// snapshots of each type each keeps, and how many jobs of each kind it has. A server that changed while the page was made is asked again, a few
-// times, before the suite gives up on comparing.
+// The page says what the server says of itself when asked directly: its version and certificate, every datastore it has and whether each is
+// mounted, how many snapshots of each type each keeps, how many jobs of each kind it has, and how many updates wait. A server that changed while the
+// page was made is asked again, a few times, before the suite gives up on comparing.
 func TestThePageSaysWhatTheServerSays(t *testing.T) {
 	live(t)
 
@@ -241,6 +284,14 @@ func TestThePageSaysWhatTheServerSays(t *testing.T) {
 		}
 	}
 
+	if got, ok := metricstest.One(t, page, "pbs_updates_pending", nil); !ok || got != float64(before.Updates) {
+		t.Errorf("%v updates waiting on the page (one reading: %t), want the server's %d", got, ok, before.Updates)
+	}
+
+	if got, ok := metricstest.One(t, page, "pbs_certificate_expiry_timestamp_seconds", nil); !ok || got != float64(certificate(t).Unix()) {
+		t.Errorf("the certificate runs out at %v on the page (one reading: %t), and at %v by the suite's own look", got, ok, certificate(t))
+	}
+
 	// every group's newest snapshot is no newer than now
 	now := float64(time.Now().Unix())
 	for _, r := range metricstest.Readings(t, page, "pbs_group_last_backup_timestamp_seconds") {
@@ -271,6 +322,7 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		return map[string]string{"datastore": "backups", "namespace": ns, "type": kind, "id": id}
 	}
 	web, lab, files, never := group("", "vm", "100"), group("lab", "vm", "100"), group("", "vm", "101"), group("", "vm", "102")
+	encrypted := map[string]string{"datastore": "spare", "type": "host", "id": "fileserver"}
 	job := func(kind, id string) map[string]string { return map[string]string{"kind": kind, "id": id} }
 	with := func(labels map[string]string, name, value string) map[string]string {
 		out := map[string]string{name: value}
@@ -298,6 +350,10 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		{"pbs_group_protected_snapshots", web, 1},
 		{"pbs_group_last_backup_verification", with(web, "state", "none"), 1},
 		{"pbs_group_last_backup_task_failed", web, 0},
+		{"pbs_group_last_backup_encrypted", web, 0},
+
+		// a backup taken with a key of its own
+		{"pbs_group_last_backup_encrypted", encrypted, 1},
 
 		// the same guest in lab, whose newest backup was cut off: a backup task does not name its namespace, so this is where a mix-up shows
 		{"pbs_group_snapshots", with(lab, "verification", "ok"), 1},
@@ -339,6 +395,26 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 	// a run of under a second took 0 seconds, which is still a time
 	if got, ok := metricstest.One(t, page, "pbs_job_last_run_duration_seconds", job("prune", "prune-daily")); !ok || got < 0 {
 		t.Errorf("pbs_job_last_run_duration_seconds of prune-daily = %v (one reading: %t), want how long it took", got, ok)
+	}
+
+	// a verify that ran has a time, after the snapshot it checked was taken, and one never run has none
+	for _, labels := range []map[string]string{files, lab} {
+		verified, ok := metricstest.One(t, page, "pbs_group_last_backup_verified_timestamp_seconds", labels)
+		taken, _ := metricstest.One(t, page, "pbs_group_last_backup_timestamp_seconds", labels)
+		if !ok || verified < taken {
+			t.Errorf("pbs_group_last_backup_verified_timestamp_seconds%v = %v (one reading: %t), want a time after the snapshot was taken at %v", labels, verified, ok, taken)
+		}
+	}
+
+	if got, ok := metricstest.One(t, page, "pbs_group_last_backup_verified_timestamp_seconds", web); ok {
+		t.Errorf("pbs_group_last_backup_verified_timestamp_seconds%v = %v, want none for a snapshot never verified", web, got)
+	}
+
+	// a backup that finished and one cut off both took a while, and not hours
+	for _, labels := range []map[string]string{web, lab} {
+		if got, ok := metricstest.One(t, page, "pbs_group_last_backup_task_duration_seconds", labels); !ok || got < 0 || got > 3600 {
+			t.Errorf("pbs_group_last_backup_task_duration_seconds%v = %v (one reading: %t), want how long it took", labels, got, ok)
+		}
 	}
 
 	// garbage collection warns of the chunks the damage left missing

@@ -56,9 +56,9 @@ To run it in Docker, see [`docker-compose.yml`](docker-compose.yml): set the ser
 
 | Area | What you see |
 |---|---|
-| [The server](docs/readings.md#the-server) | whether it answers, and its version |
+| [The server](docs/readings.md#the-server) | whether it answers, its version, when its certificate runs out, and updates waiting |
 | [Datastores](docs/readings.md#datastores) | space, when it will be full, mount and maintenance state, garbage collection |
-| [Backups](docs/readings.md#backup-groups) | per guest: last backup, its size and verify state, snapshot counts, and whether the last backup task failed |
+| [Backups](docs/readings.md#backup-groups) | per guest: last backup, its size, whether it is encrypted and when and how it last verified, snapshot counts, and how the last backup task went |
 | [Jobs](docs/readings.md#jobs) | garbage collection, verify, prune and sync: last run, result, duration, next run |
 | [Tasks](docs/readings.md#tasks) | running now, and how many ended in each way |
 

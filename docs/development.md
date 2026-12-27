@@ -46,7 +46,7 @@ A `.testenv.sh` holding those lines is ignored by git.
 `make testacc` needs no server of yours, only Docker. It:
 
 1. builds a Proxmox Backup Server from Proxmox's own packages ([`testpbs`](../testpbs))
-2. fills it with made-up backups, jobs and tasks: a failed verify, a backup cut off partway, a sync from a server that is not there, a datastore offline and one read-only
+2. fills it with made-up backups, jobs and tasks: a failed verify, an encrypted backup, a backup cut off partway, a sync from a server that is not there, a datastore offline and one read-only
 3. makes the token the README says to make, with the same grants
 4. runs the live tests against it, and removes it
 

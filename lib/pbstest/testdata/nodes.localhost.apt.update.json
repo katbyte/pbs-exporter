@@ -1,0 +1,26 @@
+{
+ "data": [
+  {
+   "Arch": "amd64",
+   "Description": "The backup server's daemons, tools and web interface.",
+   "OldVersion": "4.2.14",
+   "Origin": "Proxmox",
+   "Package": "proxmox-backup-server",
+   "Priority": "optional",
+   "Section": "admin",
+   "Title": "Proxmox Backup Server daemon with tools and GUI",
+   "Version": "4.2.15"
+  },
+  {
+   "Arch": "amd64",
+   "Description": "Tools for transferring data with URLs.",
+   "OldVersion": "8.14.1-2",
+   "Origin": "Debian",
+   "Package": "curl",
+   "Priority": "optional",
+   "Section": "web",
+   "Title": "command line tool for transferring data with URL syntax",
+   "Version": "8.14.1-2+deb13u1"
+  }
+ ]
+}

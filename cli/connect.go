@@ -13,22 +13,24 @@ import (
 )
 
 // connect makes what asks the server its questions: pbs-mcp's client, which sends the token with each question over https and traces each one to
-// the log at its finest level, the token hidden.
+// the log at its finest level, the token hidden. The transport under it watches when the server's certificate runs out.
 func connect(c connection) (poll.PBS, error) {
 	trust, err := httpc.Certificate{Fingerprint: c.fingerprint, CAFile: c.caFile, SkipCheck: c.skipCheck}.TLS()
 	if err != nil {
 		return nil, err
 	}
 
+	certificate := server.WatchCertificate(httpc.NewBaseTransport(httpc.Options{TLS: trust}))
+
 	// the server writes who asked in its own log, and pbs-mcp's client gives its own name unless the transport puts the exporter's in its place
-	base := named{agent: toolName + "/" + version.Version, next: httpc.NewBaseTransport(httpc.Options{TLS: trust})}
+	base := named{agent: toolName + "/" + version.Version, next: certificate}
 
 	api, err := pbs.Connect(c.server, c.tokenID+":"+c.secret, client.WithTransport(base), client.WithLog(clog.Log))
 	if err != nil {
 		return nil, err
 	}
 
-	return server.New(api, server.Options{TaskWindow: c.taskWindow}), nil
+	return server.New(api, server.Options{TaskWindow: c.taskWindow, Certificate: certificate}), nil
 }
 
 // named sends each request on with the exporter as who is asking.

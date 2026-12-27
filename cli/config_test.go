@@ -340,7 +340,7 @@ func TestIntervals(t *testing.T) {
 func TestTheHelpSaysTheDefaultIntervals(t *testing.T) {
 	t.Parallel()
 
-	if got, want := defaultsSaid(), "system, datastores every 30s; snapshots every 5m; jobs, tasks every 1m"; got != want {
+	if got, want := defaultsSaid(), "system, datastores every 30s; snapshots every 5m; jobs, tasks every 1m; updates every 1h"; got != want {
 		t.Errorf("the help says %q, not %q", got, want)
 	}
 }

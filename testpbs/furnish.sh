@@ -84,16 +84,18 @@ grant /datastore DatastoreAdmin 'writer@pbs!backup'
 when() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 
 # backup takes one snapshot of a made-up guest, some time ago, in a datastore and namespace, with a note naming the guest when one is given. Each
-# snapshot holds data of its own, so it has chunks of its own. The snapshot's name is left in $snapshot.
+# snapshot holds data of its own, so it has chunks of its own, and is encrypted with the key in $key when it is set. The snapshot's name is left in
+# $snapshot.
 backup() {
 	local store=$1 ns=$2 type=$3 id=$4 ago=$5 note=${6:-}
 	local at=$((now - ago)) dir=/tmp/guests/$store-$ns-$type-$id
-	local where=(--repository "writer@pbs!backup@localhost:$store")
+	local where=(--repository "writer@pbs!backup@localhost:$store") crypt=()
 	[ -n "$ns" ] && where+=(--ns "$ns")
+	[ -n "${key:-}" ] && crypt=(--keyfile "$key")
 
 	mkdir -p "$dir"
 	head -c 65536 /dev/urandom > "$dir/disk-$at"
-	proxmox-backup-client backup "root.pxar:$dir" "${where[@]}" --backup-type "$type" --backup-id "$id" --backup-time "$at" >&2
+	proxmox-backup-client backup "root.pxar:$dir" "${where[@]}" "${crypt[@]}" --backup-type "$type" --backup-id "$id" --backup-time "$at" >&2
 
 	snapshot=$type/$id/$(when "$at")
 	if [ -n "$note" ]; then
@@ -144,7 +146,10 @@ proxmox-backup-client namespace create lab --repository 'writer@pbs!backup@local
 backup backups lab vm 100 $((3 * day)) lab-web
 
 backup archive "" vm 300 $((200 * day)) old-mail
-backup spare "" host fileserver $((2 * day)) fileserver
+
+say "an encrypted backup"
+proxmox-backup-client key create --kdf none /tmp/backup.key >&2
+key=/tmp/backup.key backup spare "" host fileserver $((2 * day)) fileserver
 
 say "a backup whose data is damaged after it is taken, so its verify fails"
 touch /tmp/before

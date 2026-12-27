@@ -52,15 +52,17 @@ Each part of the server is asked about on its own schedule. Three settings chang
 
 | Part | What it covers | Every |
 |---|---|---|
-| `system` | the server's version, and whether it answers | 30s |
+| `system` | the server's version and certificate, and whether it answers | 30s |
 | `datastores` | space, mount and maintenance state, garbage collection | 30s |
 | `snapshots` | every backup group and its snapshots | 5m |
 | `jobs` | garbage collection, verify, prune and sync jobs | 1m |
 | `tasks` | tasks running and ended | 1m |
+| `updates` | updates waiting to be installed | 1h |
 | `poll` | how the asking of each part goes: `pbs_poll_*` | |
 
 - `system` is always asked about, since it is what says the server is answering.
 - Listing snapshots has the server read every one, so it is asked least often. Raise it on a server with many thousands.
+- The server looks for updates once a day, so asking more often than hourly gains little.
 - `poll` asks the server nothing, so leaving it out changes only the page.
 - A word that names no part, or a time that cannot be read, stops the program at start.
 

@@ -7,15 +7,16 @@
    "files": [
     {
      "filename": "index.json.blob",
-     "crypt-mode": "none",
+     "crypt-mode": "sign-only",
      "size": 600
     },
     {
      "filename": "drive-scsi0.img.fidx",
-     "crypt-mode": "none",
+     "crypt-mode": "encrypt",
      "size": 64424509440
     }
    ],
+   "fingerprint": "0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9",
    "owner": "root@pam",
    "protected": false,
    "comment": "old-mail",

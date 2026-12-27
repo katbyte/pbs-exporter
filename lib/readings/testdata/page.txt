@@ -1,3 +1,6 @@
+# HELP pbs_certificate_expiry_timestamp_seconds When the certificate the server answers with runs out, in seconds since 1970.
+# TYPE pbs_certificate_expiry_timestamp_seconds gauge
+pbs_certificate_expiry_timestamp_seconds 9.726048e+08
 # HELP pbs_datastore_available_bytes How much of the storage each datastore is on is free.
 # TYPE pbs_datastore_available_bytes gauge
 pbs_datastore_available_bytes{datastore="archive"} 1.099511627776e+12
@@ -95,6 +98,13 @@ pbs_group_first_backup_timestamp_seconds{datastore="backups",id="100",name="lab-
 pbs_group_first_backup_timestamp_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 9.46476e+08
 pbs_group_first_backup_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 9.465588e+08
 pbs_group_first_backup_timestamp_seconds{datastore="backups",id="200",name="dns",namespace="",type="ct"} 9.465552e+08
+# HELP pbs_group_last_backup_encrypted Whether every archive in the newest snapshot of each backup group is encrypted (1) or not (0).
+# TYPE pbs_group_last_backup_encrypted gauge
+pbs_group_last_backup_encrypted{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 1
+pbs_group_last_backup_encrypted{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 0
+pbs_group_last_backup_encrypted{datastore="backups",id="100",name="web",namespace="",type="vm"} 0
+pbs_group_last_backup_encrypted{datastore="backups",id="101",name="files",namespace="",type="vm"} 0
+pbs_group_last_backup_encrypted{datastore="backups",id="200",name="dns",namespace="",type="ct"} 0
 # HELP pbs_group_last_backup_size_bytes The size of the newest snapshot of each backup group: every archive in it added up, before chunks are shared.
 # TYPE pbs_group_last_backup_size_bytes gauge
 pbs_group_last_backup_size_bytes{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 6.442450944e+10
@@ -102,6 +112,11 @@ pbs_group_last_backup_size_bytes{datastore="backups",id="100",name="lab-web",nam
 pbs_group_last_backup_size_bytes{datastore="backups",id="100",name="web",namespace="",type="vm"} 3.6507222016e+10
 pbs_group_last_backup_size_bytes{datastore="backups",id="101",name="files",namespace="",type="vm"} 1.2884901888e+11
 pbs_group_last_backup_size_bytes{datastore="backups",id="200",name="dns",namespace="",type="ct"} 2.147483648e+09
+# HELP pbs_group_last_backup_task_duration_seconds How long the newest backup of each group to end within the task window took, whether it failed or not.
+# TYPE pbs_group_last_backup_task_duration_seconds gauge
+pbs_group_last_backup_task_duration_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 600
+pbs_group_last_backup_task_duration_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 1500
+pbs_group_last_backup_task_duration_seconds{datastore="backups",id="102",name="",namespace="",type="vm"} 20
 # HELP pbs_group_last_backup_task_failed Whether the newest backup of each group to end within the task window failed (1) or not (0). A backup that failed leaves no snapshot, so this is where it shows.
 # TYPE pbs_group_last_backup_task_failed gauge
 pbs_group_last_backup_task_failed{datastore="backups",id="100",name="web",namespace="",type="vm"} 0
@@ -136,6 +151,10 @@ pbs_group_last_backup_verification{datastore="backups",id="101",name="files",nam
 pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="failed",type="ct"} 0
 pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="none",type="ct"} 1
 pbs_group_last_backup_verification{datastore="backups",id="200",name="dns",namespace="",state="ok",type="ct"} 0
+# HELP pbs_group_last_backup_verified_timestamp_seconds When the last verify of the newest snapshot of each backup group started, in seconds since 1970. None for one never verified.
+# TYPE pbs_group_last_backup_verified_timestamp_seconds gauge
+pbs_group_last_backup_verified_timestamp_seconds{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 9.294912e+08
+pbs_group_last_backup_verified_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 9.46647e+08
 # HELP pbs_group_protected_snapshots Snapshots each backup group keeps that are protected from pruning.
 # TYPE pbs_group_protected_snapshots gauge
 pbs_group_protected_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 0
@@ -259,3 +278,6 @@ pbs_tasks_running{type="verificationjob"} 1
 # HELP pbs_up Whether the backup server answered the last time it was asked about itself (1) or not (0).
 # TYPE pbs_up gauge
 pbs_up 1
+# HELP pbs_updates_pending Updates to the server's packages waiting to be installed, as of its last daily check for them.
+# TYPE pbs_updates_pending gauge
+pbs_updates_pending 2

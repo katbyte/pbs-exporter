@@ -31,7 +31,9 @@ var jobLabels = []string{"kind", "id", "datastore"}
 var (
 	up = reading("up", "Whether the backup server answered the last time it was asked about itself (1) or not (0).")
 
-	serverInfo = reading("server_info", "Always 1, with the version of Proxmox Backup Server.", "version")
+	serverInfo        = reading("server_info", "Always 1, with the version of Proxmox Backup Server.", "version")
+	certificateExpiry = reading("certificate_expiry_timestamp_seconds", "When the certificate the server answers with runs out, in seconds since 1970.")
+	updatesPending    = reading("updates_pending", "Updates to the server's packages waiting to be installed, as of its last daily check for them.")
 
 	datastoreInfo        = reading("datastore_info", "Always 1, with what each datastore is kept on: filesystem, or s3 for an object store.", "datastore", "backend")
 	datastoreMount       = reading("datastore_mount_status", "Whether each datastore is in each mount status (1) or not (0): mounted or notmounted for one on a removable disk, nonremovable for the rest.", "datastore", "status")
@@ -57,8 +59,11 @@ var (
 	groupFirst      = reading("group_first_backup_timestamp_seconds", "When the oldest snapshot each backup group keeps was taken, in seconds since 1970.", groupLabels...)
 	groupLastSize   = reading("group_last_backup_size_bytes", "The size of the newest snapshot of each backup group: every archive in it added up, before chunks are shared.", groupLabels...)
 	groupLastVerify = reading("group_last_backup_verification", "Whether the last verify of the newest snapshot of each backup group went each way (1) or not (0): ok, failed, or none for one never verified.", ofGroup("state")...)
+	groupVerifiedAt = reading("group_last_backup_verified_timestamp_seconds", "When the last verify of the newest snapshot of each backup group started, in seconds since 1970. None for one never verified.", groupLabels...)
+	groupEncrypted  = reading("group_last_backup_encrypted", "Whether every archive in the newest snapshot of each backup group is encrypted (1) or not (0).", groupLabels...)
 	groupTaskFailed = reading("group_last_backup_task_failed", "Whether the newest backup of each group to end within the task window failed (1) or not (0). A backup that failed leaves no snapshot, so this is where it shows.", groupLabels...)
 	groupTaskEnded  = reading("group_last_backup_task_timestamp_seconds", "When the newest backup of each group to end within the task window ended, in seconds since 1970, whether it failed or not.", groupLabels...)
+	groupTaskTook   = reading("group_last_backup_task_duration_seconds", "How long the newest backup of each group to end within the task window took, whether it failed or not.", groupLabels...)
 
 	jobs            = reading("jobs", "Jobs, by kind: gc, verify, prune or sync. Every datastore has one gc job, scheduled or not.", "kind")
 	jobsFailed      = reading("jobs_failed", "Jobs whose last run failed, by kind.", "kind")
@@ -109,13 +114,14 @@ func (r *Readings) Collect(ch chan<- prometheus.Metric) {
 	w.groups(&s)
 	w.jobs(&s)
 	w.tasks(&s)
+	w.updates(&s)
 }
 
 // writer writes the server's readings.
 type writer struct{ *metrics.Writer }
 
-// up says whether the server answers, which is what says how far to trust the rest, and which server it is. The poller writes how each part's own
-// asking goes.
+// up says whether the server answers, which is what says how far to trust the rest, which server it is, and when its certificate runs out. The
+// poller writes how each part's own asking goes.
 func (w *writer) up(s *poll.State) {
 	if s.Rounds[poll.AreaSystem].Ran {
 		w.Flag(up, s.Up())
@@ -123,6 +129,7 @@ func (w *writer) up(s *poll.State) {
 
 	if s.System.Known() {
 		w.Gauge(serverInfo, 1, s.System.Value.Version)
+		w.At(certificateExpiry, s.System.Value.CertificateExpires)
 	}
 }
 
@@ -184,6 +191,8 @@ func (w *writer) groups(s *poll.State) {
 			w.At(groupLast, g.Newest.At, labels...)
 			w.At(groupFirst, g.Oldest, labels...)
 			w.States(groupLastVerify, poll.Verifications, g.Newest.Verification, labels...)
+			w.At(groupVerifiedAt, g.Newest.Verified, labels...)
+			w.Flag(groupEncrypted, g.Newest.Encrypted, labels...)
 			if g.Newest.Size != nil {
 				w.Gauge(groupLastSize, *g.Newest.Size, labels...)
 			}
@@ -198,6 +207,7 @@ func (w *writer) groups(s *poll.State) {
 		labels := []string{b.Datastore, b.Namespace, b.Type, b.ID, names[[4]string{b.Datastore, b.Namespace, b.Type, b.ID}]}
 		w.Flag(groupTaskFailed, b.Result == poll.ResultError || b.Result == poll.ResultUnknown, labels...)
 		w.At(groupTaskEnded, b.Ended, labels...)
+		w.Gauge(groupTaskTook, b.Took.Seconds(), labels...)
 	}
 }
 
@@ -284,5 +294,12 @@ func (w *writer) tasks(s *poll.State) {
 
 	for _, kind := range kinds {
 		w.Counts(tasksEnded, poll.Results, t.Ended[kind], kind)
+	}
+}
+
+// updates is how many updates wait to be installed.
+func (w *writer) updates(s *poll.State) {
+	if s.Updates.Known() {
+		w.Gauge(updatesPending, s.Updates.Value)
 	}
 }

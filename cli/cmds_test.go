@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -174,7 +175,7 @@ func TestPrintWritesThePage(t *testing.T) {
 	}
 
 	// once each, not on a schedule
-	for _, question := range []string{polltest.System, polltest.Datastores, polltest.Groups, polltest.Jobs, polltest.Tasks} {
+	for _, question := range []string{polltest.System, polltest.Datastores, polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates} {
 		if pbs.Asked(question) != 1 {
 			t.Errorf("print asked for %s %d times, want once", question, pbs.Asked(question))
 		}
@@ -193,7 +194,8 @@ func TestMetricsAndSkipSayWhatIsAsked(t *testing.T) {
 		unasked []string
 	}{
 		{[]string{"--skip", "snapshots,tasks"}, []string{`pbs_datastore_info{`, `pbs_job_scheduled{`, `pbs_poll_failures_total{poll="jobs"} 0`}, []string{"pbs_group_", "pbs_tasks", `poll="snapshots"`}, []string{polltest.Groups, polltest.Tasks}},
-		{[]string{"--metrics", "datastores"}, []string{`pbs_datastore_info{`, "pbs_server_info"}, []string{"pbs_group_", "pbs_job", "pbs_tasks", "pbs_poll_"}, []string{polltest.Groups, polltest.Jobs, polltest.Tasks}},
+		{[]string{"--metrics", "datastores"}, []string{`pbs_datastore_info{`, "pbs_server_info"}, []string{"pbs_group_", "pbs_job", "pbs_tasks", "pbs_updates", "pbs_poll_"}, []string{polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates}},
+		{[]string{"--skip", "updates"}, []string{`pbs_datastore_info{`, "pbs_job"}, []string{"pbs_updates_pending", `poll="updates"`}, []string{polltest.Updates}},
 		{[]string{"--metrics", "datastores,jobs", "--skip", "jobs"}, []string{`pbs_datastore_info{`}, []string{"pbs_job"}, []string{polltest.Jobs}},
 		{[]string{"--metrics", "datastores,poll"}, []string{`pbs_datastore_info{`, `pbs_poll_failures_total{poll="datastores"} 0`, `pbs_poll_failures_total{poll="system"} 0`}, []string{"pbs_job", `poll="jobs"`}, nil},
 		{[]string{"--skip", "poll"}, []string{"pbs_up 1", `pbs_datastore_info{`, "pbs_job"}, []string{"pbs_poll_"}, nil},
@@ -497,7 +499,7 @@ func printed(t *testing.T, args ...string) (string, error) {
 }
 
 // The program as it is shipped, against a server that speaks the API: it sends the token over https, knowing the server by its certificate's
-// fingerprint, asks only to read, and the page holds what the saved answers say. The secret is on the page nowhere.
+// fingerprint, asks only to read, and the page holds what the saved answers say and when the certificate runs out. The secret is on the page nowhere.
 //
 //nolint:paralleltest // viper is global state; Make mutates it
 func TestPrintAgainstAServerThatSpeaksTheAPI(t *testing.T) {
@@ -527,6 +529,12 @@ func TestPrintAgainstAServerThatSpeaksTheAPI(t *testing.T) {
 		`pbs_job_last_run_warnings{datastore="backups",id="prune-daily",kind="prune"} 2`,
 		`pbs_job_last_run_duration_seconds{datastore="backups",id="verify-weekly",kind="verify"} 8100`,
 		`pbs_tasks_running{type="backup"} 1`, `pbs_tasks{result="error",type="backup"} 3`, `pbs_tasks{result="unknown",type="verify"} 1`,
+		`pbs_group_last_backup_verified_timestamp_seconds{datastore="backups",id="101",name="files",namespace="",type="vm"} 1.7972316e+09`,
+		`pbs_group_last_backup_encrypted{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 1`,
+		`pbs_group_last_backup_encrypted{datastore="backups",id="100",name="web",namespace="",type="vm"} 0`,
+		`pbs_group_last_backup_task_duration_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 600`,
+		`pbs_updates_pending 2`,
+		"pbs_certificate_expiry_timestamp_seconds " + strconv.FormatFloat(float64(s.Certificate().NotAfter.Unix()), 'g', -1, 64),
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s", want)

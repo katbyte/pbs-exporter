@@ -19,12 +19,16 @@ type PBS interface {
 	Groups(ctx context.Context) ([]Group, error)
 	Jobs(ctx context.Context) ([]Job, error)
 	Tasks(ctx context.Context) (Tasks, error)
+	// Updates is how many updates to the server's packages wait to be installed, as of its last daily check for them.
+	Updates(ctx context.Context) (int, error)
 }
 
 // System is what a server says of itself.
 type System struct {
 	// Version is the whole version: 4.2.8.
 	Version string
+	// CertificateExpires is when the certificate the server answered with runs out, and the zero time when none was seen.
+	CertificateExpires time.Time
 }
 
 // MountStatuses is every mount status a datastore can have, as the server words them: one on a removable disk is mounted or notmounted, and the
@@ -115,8 +119,12 @@ type Snapshot struct {
 	At time.Time
 	// Size is every archive in it added up, in bytes, before chunks are shared; nil when the server does not say.
 	Size *int64
-	// Verification is how its last check went: VerifiedOK, VerifyFailed or NotVerified.
+	// Verification is how its last check went: VerifiedOK, VerifyFailed or NotVerified, and Verified when that check started, the zero time for
+	// one never checked.
 	Verification string
+	Verified     time.Time
+	// Encrypted says every archive in it is encrypted.
+	Encrypted bool
 }
 
 // JobKind is which kind of scheduled job a job is.
@@ -196,4 +204,6 @@ type BackupTask struct {
 	ID        string
 	Result    string
 	Ended     time.Time
+	// Took is how long it ran.
+	Took time.Duration
 }

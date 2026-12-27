@@ -13,13 +13,15 @@ Every reading starts `pbs_`. Times are in seconds since 1970. States are spelled
 | `pbs_poll_failures_total` | `poll` | failed polls of each part since start |
 | `pbs_exporter_build_info` | `version`, `commit`, `goversion` | always 1; the version running |
 
-`poll` is the part of the server, named as [the settings](settings.md#what-is-asked-and-how-often) name it: `system`, `datastores`, `snapshots`, `jobs`, `tasks`. A part has no `pbs_poll_*` readings until it has been asked once. `--skip poll` leaves them off the page; `pbs_up` stays.
+`poll` is the part of the server, named as [the settings](settings.md#what-is-asked-and-how-often) name it: `system`, `datastores`, `snapshots`, `jobs`, `tasks`, `updates`. A part has no `pbs_poll_*` readings until it has been asked once. `--skip poll` leaves them off the page; `pbs_up` stays.
 
 ## The server
 
 | Reading | Labels | What it says |
 |---|---|---|
 | `pbs_server_info` | `version` | always 1; the version, like `4.2.8` |
+| `pbs_certificate_expiry_timestamp_seconds` | | when the certificate it answers with runs out |
+| `pbs_updates_pending` | | updates waiting to be installed, as of the server's own daily check |
 
 ## Datastores
 
@@ -57,12 +59,15 @@ A group is every snapshot of one guest or host in one namespace. Each reading ha
 | `pbs_group_first_backup_timestamp_seconds` | | when the oldest snapshot kept was taken |
 | `pbs_group_last_backup_size_bytes` | | size of the newest snapshot, before chunks are shared |
 | `pbs_group_last_backup_verification` | `state` | 1 for how the newest snapshot's verify went: `ok`, `failed`, `none` |
+| `pbs_group_last_backup_verified_timestamp_seconds` | | when that verify started; none for a snapshot never verified |
+| `pbs_group_last_backup_encrypted` | | 1 when every archive in the newest snapshot is encrypted |
 | `pbs_group_snapshots` | `verification` | snapshots kept, by how each verified |
 | `pbs_group_protected_snapshots` | | snapshots protected from pruning |
 | `pbs_group_last_backup_task_failed` | | 1 when the newest backup task to end in the task window failed |
 | `pbs_group_last_backup_task_timestamp_seconds` | | when that task ended |
+| `pbs_group_last_backup_task_duration_seconds` | | how long that task took |
 
-A failed backup leaves no snapshot, so the last two come from the task list. A guest whose backups have never worked has them with an empty `name`. A task the server lost track of, as when it was restarted mid-backup, counts as failed.
+A failed backup leaves no snapshot, so the last three come from the task list. A guest whose backups have never worked has them with an empty `name`. A task the server lost track of, as when it was restarted mid-backup, counts as failed.
 
 ## Jobs
 

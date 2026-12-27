@@ -4,6 +4,6 @@ What the stand-in backup server answers: one file per question, named for its pa
 
 They were written by hand, in the shape the throwaway server `make testacc` runs answers in. Every name, address and note in them is made up, and every time is reckoned from 2026-12-14 12:00 UTC.
 
-They hold one server with three datastores: one in use, one on a removable disk that is not plugged in, and one in read-only maintenance. Between them are a namespace, a failed verify, a protected snapshot, jobs of every kind in every state, and tasks running, failed, warned and lost track of.
+They hold one server with three datastores: one in use, one on a removable disk that is not plugged in, and one in read-only maintenance. Between them are a namespace, a failed verify, a protected snapshot, an encrypted one, jobs of every kind in every state, tasks running, failed, warned and lost track of, and two updates waiting.
 
 Never put a real answer here as it came. It names guests, owners and the people who started each task.
