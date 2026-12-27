@@ -2,7 +2,6 @@
 
 [![GitHub release](https://img.shields.io/github/v/release/katbyte/pbs-exporter?color=blueviolet)](https://github.com/katbyte/pbs-exporter/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/katbyte/pbs-exporter?color=00ADD8)](https://github.com/katbyte/pbs-exporter/blob/main/go.mod)
-[![License](https://img.shields.io/github/license/katbyte/pbs-exporter?color=blue)](https://github.com/katbyte/pbs-exporter/blob/main/LICENSE)
 ![build](https://github.com/katbyte/pbs-exporter/actions/workflows/build.yaml/badge.svg)
 ![tests](https://github.com/katbyte/pbs-exporter/actions/workflows/pr-tests.yaml/badge.svg)
 ![lint](https://github.com/katbyte/pbs-exporter/actions/workflows/pr-golangci-lint.yaml/badge.svg)
