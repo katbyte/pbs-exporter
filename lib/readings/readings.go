@@ -188,6 +188,12 @@ func (w *writer) groups(s *poll.State) {
 			}
 
 			w.Gauge(groupProtected, g.Protected, labels...)
+
+			// a group whose only backup is still being written has no newest snapshot to say anything of
+			if g.Newest.At.IsZero() {
+				continue
+			}
+
 			w.At(groupLast, g.Newest.At, labels...)
 			w.At(groupFirst, g.Oldest, labels...)
 			w.States(groupLastVerify, poll.Verifications, g.Newest.Verification, labels...)

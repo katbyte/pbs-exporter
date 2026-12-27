@@ -40,6 +40,7 @@ Who owns a snapshot (`owner`) and who started a task (`user`) come back too, and
 - **Space that cannot be read.** A datastore that is not mounted, or is offline for maintenance, has `error` set and no sizes, or `avail` of -1.
 - **Maintenance** is `read-only,message=...` or `offline` in `admin/datastore`, without the `type=` it is set with.
 - **A full date in the past** means the datastore is not filling.
+- **A backup still running** is listed as a snapshot with no `files` and no `size`, as is one cut off and left behind. A snapshot is finished once `index.json.blob` is among its files, which is how the server itself picks a group's last backup.
 - **An encrypted snapshot** has `crypt-mode` `encrypt` on every archive but its manifest, `index.json.blob`, which is `sign-only`. One taken without a key has `none` throughout.
 - **Updates** are as of the server's last refresh of its package lists, which it does daily. Reading the list does not refresh it.
 - **Sync jobs that copy from or to another server** are left out of `admin/sync` without Remote.Audit on that server.

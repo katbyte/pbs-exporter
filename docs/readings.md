@@ -67,6 +67,8 @@ A group is every snapshot of one guest or host in one namespace. Each reading ha
 | `pbs_group_last_backup_task_timestamp_seconds` | | when that task ended |
 | `pbs_group_last_backup_task_duration_seconds` | | how long that task took |
 
+The newest snapshot is the newest that finished. A backup still running is listed by the server as a snapshot, so it is counted in `pbs_group_snapshots` under `none`, and the `last_backup` readings stay with the one before it. A group whose only backup is still running has only its counts.
+
 A failed backup leaves no snapshot, so the last three come from the task list. A guest whose backups have never worked has them with an empty `name`. A task the server lost track of, as when it was restarted mid-backup, counts as failed.
 
 ## Jobs

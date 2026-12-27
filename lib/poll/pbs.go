@@ -95,12 +95,13 @@ type Group struct {
 	ID   string
 	// Name is the note on its newest snapshot that has one: the guest's name, for one Proxmox VE backed up.
 	Name string
-	// Snapshots is how many snapshots it keeps, by how each one's last check went.
+	// Snapshots is how many snapshots it keeps, by how each one's last check went. One still being written is among them.
 	Snapshots map[string]int
 	// Protected is how many of them are kept from pruning.
 	Protected int
-	Newest    Snapshot
-	// Oldest is when its oldest snapshot was taken.
+	// Newest is its newest finished snapshot, and Oldest when its oldest was taken. Both are zero for a group whose only backup is still being
+	// written.
+	Newest Snapshot
 	Oldest time.Time
 }
 

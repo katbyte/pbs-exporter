@@ -321,7 +321,7 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 	group := func(ns, kind, id string) map[string]string {
 		return map[string]string{"datastore": "backups", "namespace": ns, "type": kind, "id": id}
 	}
-	web, lab, files, never := group("", "vm", "100"), group("lab", "vm", "100"), group("", "vm", "101"), group("", "vm", "102")
+	web, lab, files, never, laptop := group("", "vm", "100"), group("lab", "vm", "100"), group("", "vm", "101"), group("", "vm", "102"), group("", "host", "laptop")
 	encrypted := map[string]string{"datastore": "spare", "type": "host", "id": "fileserver"}
 	job := func(kind, id string) map[string]string { return map[string]string{"kind": kind, "id": id} }
 	with := func(labels map[string]string, name, value string) map[string]string {
@@ -362,6 +362,11 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		// a guest whose newest snapshot was damaged, so its verify failed
 		{"pbs_group_last_backup_verification", with(files, "state", "failed"), 1},
 
+		// a host with a backup left unfinished since its one snapshot: counted, and the snapshot before it is still the newest
+		{"pbs_group_snapshots", with(laptop, "verification", "ok"), 1},
+		{"pbs_group_snapshots", with(laptop, "verification", "none"), 1},
+		{"pbs_group_last_backup_verification", with(laptop, "state", "ok"), 1},
+
 		// a guest never backed up: its one backup was cut off, so it has no snapshot and no name
 		{"pbs_group_last_backup_task_failed", with(never, "name", ""), 1},
 
@@ -390,6 +395,11 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		if _, ok := metricstest.One(t, page, "pbs_group_last_backup_timestamp_seconds", with(labels, "name", name)); !ok {
 			t.Errorf("no group named %s with %v", name, labels)
 		}
+	}
+
+	// the laptop's newest backup is the one of five days ago, not the one left unfinished an hour ago
+	if got, ok := metricstest.One(t, page, "pbs_group_last_backup_timestamp_seconds", laptop); !ok || time.Since(time.Unix(int64(got), 0)) < 4*24*time.Hour {
+		t.Errorf("pbs_group_last_backup_timestamp_seconds%v = %v (one reading: %t), want its finished backup of five days ago", laptop, got, ok)
 	}
 
 	// a run of under a second took 0 seconds, which is still a time

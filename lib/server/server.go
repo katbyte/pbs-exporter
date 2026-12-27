@@ -245,9 +245,10 @@ func (s *Server) groupsIn(ctx context.Context, store string) ([]poll.Group, erro
 	return out, nil
 }
 
-// gather puts the snapshots of one namespace into their groups, in the order of type and then ID.
+// gather puts the snapshots of one namespace into their groups, in the order of type and then ID. A snapshot that is not finished is counted, and is
+// not its group's newest or oldest.
 func gather(store, ns string, snapshots []snapshot) []poll.Group {
-	// newest first, so a group's first snapshot is its newest and the first note found is the newest one
+	// newest first, so a group's first finished snapshot is its newest and the first note found is the newest one
 	sorted := slices.Clone(snapshots)
 	slices.SortStableFunc(sorted, func(a, b snapshot) int { return cmp.Compare(b.BackupTime, a.BackupTime) })
 
@@ -261,15 +262,23 @@ func gather(store, ns string, snapshots []snapshot) []poll.Group {
 		if !seen {
 			n = len(out)
 			at[key] = n
-			out = append(out, poll.Group{Datastore: store, Namespace: ns, Type: snap.BackupType, ID: snap.BackupId, Snapshots: map[string]int{}, Newest: poll.Snapshot{At: unix(snap.BackupTime), Size: snapshotSize(snap.Size), Verification: verification(snap), Verified: verified(snap), Encrypted: encrypted(snap)}})
+			out = append(out, poll.Group{Datastore: store, Namespace: ns, Type: snap.BackupType, ID: snap.BackupId, Snapshots: map[string]int{}})
 		}
 
 		g := &out[n]
 		g.Snapshots[verification(snap)]++
-		g.Oldest = unix(snap.BackupTime)
 		if snap.Protected {
 			g.Protected++
 		}
+
+		if !finished(snap) {
+			continue
+		}
+
+		if g.Newest.At.IsZero() {
+			g.Newest = poll.Snapshot{At: unix(snap.BackupTime), Size: snapshotSize(snap.Size), Verification: verification(snap), Verified: verified(snap), Encrypted: encrypted(snap)}
+		}
+		g.Oldest = unix(snap.BackupTime)
 
 		if g.Name == "" {
 			g.Name = snap.Comment
@@ -325,6 +334,12 @@ func verified(snap *snapshot) time.Time {
 
 // manifest is the file in every snapshot that lists what is in it. It is signed, never encrypted, so it is not counted among the archives.
 const manifest = "index.json.blob"
+
+// finished says a snapshot's backup ended: its manifest is there, which a backup writes last. The server lists one still being written, or cut off
+// and left behind, as a snapshot with no manifest, and does not count it as the group's last backup either.
+func finished(snap *snapshot) bool {
+	return slices.ContainsFunc(snap.Files, func(f pbs.GetAdminDatastoreByStoreSnapshotsAnswerFiles) bool { return f.Filename == manifest })
+}
 
 // encrypted says every archive in a snapshot is encrypted.
 func encrypted(snap *snapshot) bool {

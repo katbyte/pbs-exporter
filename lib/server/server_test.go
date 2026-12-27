@@ -269,6 +269,40 @@ func TestASnapshotIsEncryptedOnlyWhenEveryArchiveIs(t *testing.T) {
 	}
 }
 
+// A backup still being written is listed as a snapshot with no manifest. It is counted, and the last one that finished stays the group's newest; a
+// group with nothing finished has no newest and no oldest.
+func TestABackupStillBeingWrittenIsCountedAndIsNotTheNewest(t *testing.T) {
+	t.Parallel()
+
+	// the server lists a backup still being written as a snapshot with no files: vm/1 has one over a finished snapshot, and vm/2 nothing else
+	s := pbstest.New(t)
+	s.Answer("admin/datastore/archive/snapshots", `{"data":[{"backup-type":"vm","backup-id":"1","backup-time":200,"files":[]},{"backup-type":"vm","backup-id":"1","backup-time":100,"comment":"mail","size":5,"files":[{"filename":"index.json.blob","crypt-mode":"sign-only"},{"filename":"a.fidx","crypt-mode":"encrypt"}]},{"backup-type":"vm","backup-id":"2","backup-time":200,"files":[]}]}`)
+
+	got, err := stood(t, s).Groups(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	groups := map[string]poll.Group{}
+	for _, g := range got {
+		if g.Datastore == "archive" {
+			groups[g.ID] = g
+		}
+	}
+
+	one := groups["1"]
+	same(t, "snapshots, the one being written counted", one.Count(), 2)
+	same(t, "the newest is the finished one", one.Newest.At, time.Unix(100, 0).UTC())
+	same(t, "which is encrypted", one.Newest.Encrypted, true)
+	same(t, "the oldest", one.Oldest, time.Unix(100, 0).UTC())
+	same(t, "its name", one.Name, "mail")
+
+	two := groups["2"]
+	same(t, "snapshots of a group with none finished", two.Count(), 1)
+	same(t, "it has no newest", two.Newest.At.IsZero(), true)
+	same(t, "and no oldest", two.Oldest.IsZero(), true)
+}
+
 // A datastore that cannot be read costs only its own groups: the rest are kept, and the error says which one it was.
 func TestADatastoreThatCannotBeReadCostsOnlyItsOwnGroups(t *testing.T) {
 	t.Parallel()

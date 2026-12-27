@@ -309,6 +309,22 @@ func TestEachGroupAndItsNewestSnapshot(t *testing.T) {
 	is(t, got, "pbs_group_last_backup_size_bytes", lab, float64(8*gib))
 }
 
+// A group whose only backup is still being written is counted, and nothing is said of a newest snapshot it does not have.
+func TestAGroupWithNoFinishedSnapshotSaysNothingOfANewest(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	s.Groups.Value = append(s.Groups.Value, poll.Group{Datastore: "backups", Type: "vm", ID: "103", Snapshots: map[string]int{poll.NotVerified: 1}})
+
+	got := write(t, s)
+	is(t, got, "pbs_group_snapshots", map[string]string{"datastore": "backups", "id": "103", "verification": "none"}, 1)
+	is(t, got, "pbs_group_protected_snapshots", map[string]string{"datastore": "backups", "id": "103"}, 0)
+
+	for _, name := range []string{"last_backup_timestamp_seconds", "first_backup_timestamp_seconds", "last_backup_size_bytes", "last_backup_verification", "last_backup_verified_timestamp_seconds", "last_backup_encrypted"} {
+		absent(t, got, `pbs_group_`+name+`{datastore="backups",id="103"`)
+	}
+}
+
 // The newest backup of each group says whether it failed and how long it took, under the group's name when it has snapshots: one that failed for a
 // guest never backed up has no name to give, and is on the page all the same.
 func TestAFailedBackupShowsOnItsGroup(t *testing.T) {

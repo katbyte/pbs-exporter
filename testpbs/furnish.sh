@@ -191,6 +191,9 @@ say "garbage collection, which warns of the damaged chunks"
 task /admin/datastore/backups/gc
 task /admin/datastore/archive/gc
 
+say "a backup left unfinished: a snapshot with nothing in it, newer than the one the laptop has"
+install -d -o backup -g backup "/datastore/backups/host/laptop/$(when $((now - hour)))"
+
 say "maintenance: one datastore read-only, one offline"
 proxmox-backup-manager datastore update spare --maintenance-mode 'type=read-only,message=moving disks' >&2
 proxmox-backup-manager datastore update parked --maintenance-mode type=offline >&2
