@@ -36,7 +36,8 @@ ended() {
 		sleep 1
 	done
 
-	say "$1 has not ended after 10 minutes"
+	say "$1 has not ended after 10 minutes. Its log ends:"
+	tail -n 20 "$1" >&2 || true
 	exit 1
 }
 
@@ -104,12 +105,14 @@ backup() {
 # task as failed and keeps no snapshot.
 cutoff() {
 	local ns=$1 type=$2 id=$3
-	local where=(--repository 'writer@pbs!backup@localhost:backups')
+	local where=(--repository 'writer@pbs!backup@localhost:backups') out=/tmp/cut-off-$ns-$type-$id.log
 	[ -n "$ns" ] && where+=(--ns "$ns")
 
-	proxmox-backup-client backup root.pxar:/tmp/guests/big "${where[@]}" --backup-type "$type" --backup-id "$id" > /tmp/cut-off.log 2>&1 &
+	# each client writes a log of its own: in a shared one, the line the last client wrote has this one killed before it reaches the server
+	touch /tmp/cut-off-start
+	proxmox-backup-client backup root.pxar:/tmp/guests/big "${where[@]}" --backup-type "$type" --backup-id "$id" > "$out" 2>&1 &
 	local client=$!
-	until grep -q 'Upload directory' /tmp/cut-off.log; do
+	until grep -q 'Upload directory' "$out" 2> /dev/null; do
 		sleep 0.1
 	done
 
@@ -119,9 +122,13 @@ cutoff() {
 		exit 1
 	fi
 
-	# the server ends its side of the backup once it sees the client gone; it is the backup whose log was written to last
+	# the server ends its side of the backup once it sees the client gone, in the one backup task written to since the client started
 	local log
-	log=$(find /var/log/proxmox-backup/tasks -name 'UPID:*:backup:*' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d ' ' -f 2-)
+	log=$(find /var/log/proxmox-backup/tasks -name 'UPID:*:backup:*' -newer /tmp/cut-off-start)
+	if [[ -z $log || $log == *$'\n'* ]]; then
+		say "the backup of $type/$id did not start exactly one task on the server: ${log:-none}"
+		exit 1
+	fi
 	ended "$log"
 }
 

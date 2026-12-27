@@ -13,6 +13,12 @@ port=${PBS_EXPORTER_TEST_PORT:-18007}
 here=$(cd "$(dirname "$0")/.." && pwd)
 
 up() {
+	# whatever already answers on the port would be taken for the server, and the server filled before it is up
+	if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
+		echo "testpbs: something else is listening on 127.0.0.1:$port: set PBS_EXPORTER_TEST_PORT to a port that is free" >&2
+		exit 1
+	fi
+
 	echo "testpbs: building the server" >&2
 	docker build --platform linux/amd64 -q -t "$name" "$here/testpbs" > /dev/null
 	docker rm -f "$name" > /dev/null 2>&1 || true
