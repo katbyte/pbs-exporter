@@ -66,6 +66,17 @@ Every reading is listed in [docs/readings.md](docs/readings.md).
 
 A failed backup leaves no snapshot, so it shows only in the task list. `pbs_group_last_backup_task_failed` is where to look.
 
+### What it leaves to other tools
+
+The server can also say how the machine under it is doing. That is left out on purpose: tools made for it say more, and work on every machine, not only a backup server.
+
+| Left out | Use instead |
+|---|---|
+| CPU, memory, network and disk activity | [node_exporter](https://github.com/prometheus/node_exporter), or Grafana Alloy's `prometheus.exporter.unix` |
+| Whether each service is running | the same, with its `systemd` collector turned on |
+| Disk health | [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) |
+| ZFS pools | [zfs-exporter](https://github.com/katbyte/zfs-exporter) |
+
 ## Settings
 
 Each setting is a flag, an environment variable or a line in a settings file. [docs/settings.md](docs/settings.md) has the detail.
