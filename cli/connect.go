@@ -26,5 +26,5 @@ func connect(c connection) (poll.PBS, error) {
 		return nil, err
 	}
 
-	return server.New(api, server.Options{TaskWindow: c.taskWindow, Certificate: certificate}), nil
+	return server.New(api, server.Options{TaskWindow: c.taskWindow, Certificate: certificate, TokenID: c.tokenID}), nil
 }

@@ -1,6 +1,12 @@
 # HELP pbs_certificate_expiry_timestamp_seconds When the certificate the server answers with runs out, in seconds since 1970.
 # TYPE pbs_certificate_expiry_timestamp_seconds gauge
 pbs_certificate_expiry_timestamp_seconds 9.726048e+08
+# HELP pbs_datastore_active_operations Reads and writes of each datastore going on now, as the server counts them: a backup writes, and a restore reads.
+# TYPE pbs_datastore_active_operations gauge
+pbs_datastore_active_operations{datastore="archive",operation="read"} 0
+pbs_datastore_active_operations{datastore="archive",operation="write"} 0
+pbs_datastore_active_operations{datastore="backups",operation="read"} 1
+pbs_datastore_active_operations{datastore="backups",operation="write"} 2
 # HELP pbs_datastore_available_bytes How much of the storage each datastore is on is free.
 # TYPE pbs_datastore_available_bytes gauge
 pbs_datastore_available_bytes{datastore="archive"} 1.099511627776e+12
@@ -11,6 +17,12 @@ pbs_datastore_full_timestamp_seconds{datastore="backups"} 9.812448e+08
 # HELP pbs_datastore_gc_bad_chunks Chunks of each datastore a verify found damaged that were still there after the last garbage collection.
 # TYPE pbs_datastore_gc_bad_chunks gauge
 pbs_datastore_gc_bad_chunks{datastore="backups"} 2
+# HELP pbs_datastore_gc_cache_hits How many times the last garbage collection of each datastore met a chunk it had already marked as in use, and did not mark it again.
+# TYPE pbs_datastore_gc_cache_hits gauge
+pbs_datastore_gc_cache_hits{datastore="backups"} 1.2e+06
+# HELP pbs_datastore_gc_cache_misses How many times the last garbage collection of each datastore had to mark a chunk as in use.
+# TYPE pbs_datastore_gc_cache_misses gauge
+pbs_datastore_gc_cache_misses{datastore="backups"} 450211
 # HELP pbs_datastore_gc_disk_bytes What each datastore's chunks took on disk when garbage collection last ran.
 # TYPE pbs_datastore_gc_disk_bytes gauge
 pbs_datastore_gc_disk_bytes{datastore="backups"} 2.199023255552e+12
@@ -20,12 +32,24 @@ pbs_datastore_gc_disk_chunks{datastore="backups"} 1.650211e+06
 # HELP pbs_datastore_gc_index_bytes What each datastore's backups would have taken if each were kept whole, when garbage collection last ran: over gc_disk_bytes, how many times over sharing chunks saves.
 # TYPE pbs_datastore_gc_index_bytes gauge
 pbs_datastore_gc_index_bytes{datastore="backups"} 3.4084860461056e+13
+# HELP pbs_datastore_gc_index_files How many index files the last garbage collection of each datastore read: one for each archive of each snapshot.
+# TYPE pbs_datastore_gc_index_files gauge
+pbs_datastore_gc_index_files{datastore="backups"} 412
 # HELP pbs_datastore_gc_pending_bytes What the next garbage collection of each datastore will give back, held until no backup still being written can need it.
 # TYPE pbs_datastore_gc_pending_bytes gauge
 pbs_datastore_gc_pending_bytes{datastore="backups"} 3.221225472e+09
+# HELP pbs_datastore_gc_pending_chunks How many chunks the next garbage collection of each datastore will remove.
+# TYPE pbs_datastore_gc_pending_chunks gauge
+pbs_datastore_gc_pending_chunks{datastore="backups"} 1201
+# HELP pbs_datastore_gc_removed_bad_chunks Chunks of each datastore a verify found damaged that the last garbage collection removed.
+# TYPE pbs_datastore_gc_removed_bad_chunks gauge
+pbs_datastore_gc_removed_bad_chunks{datastore="backups"} 1
 # HELP pbs_datastore_gc_removed_bytes What the last garbage collection of each datastore gave back.
 # TYPE pbs_datastore_gc_removed_bytes gauge
 pbs_datastore_gc_removed_bytes{datastore="backups"} 5.1539607552e+10
+# HELP pbs_datastore_gc_removed_chunks How many chunks the last garbage collection of each datastore removed.
+# TYPE pbs_datastore_gc_removed_chunks gauge
+pbs_datastore_gc_removed_chunks{datastore="backups"} 18233
 # HELP pbs_datastore_groups Backup groups in each datastore, every namespace counted, by type: vm, ct or host.
 # TYPE pbs_datastore_groups gauge
 pbs_datastore_groups{datastore="archive",type="ct"} 0
@@ -179,6 +203,13 @@ pbs_group_snapshots{datastore="backups",id="101",name="files",namespace="",type=
 pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="failed"} 0
 pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="none"} 1
 pbs_group_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct",verification="ok"} 1
+# HELP pbs_group_unfinished_snapshots Snapshots each backup group keeps whose backup did not finish: still being written, or cut off and left behind.
+# TYPE pbs_group_unfinished_snapshots gauge
+pbs_group_unfinished_snapshots{datastore="archive",id="300",name="old-mail",namespace="",type="vm"} 0
+pbs_group_unfinished_snapshots{datastore="backups",id="100",name="lab-web",namespace="lab",type="vm"} 0
+pbs_group_unfinished_snapshots{datastore="backups",id="100",name="web",namespace="",type="vm"} 0
+pbs_group_unfinished_snapshots{datastore="backups",id="101",name="files",namespace="",type="vm"} 0
+pbs_group_unfinished_snapshots{datastore="backups",id="200",name="dns",namespace="",type="ct"} 0
 # HELP pbs_job_last_run_duration_seconds How long the last run of each job took.
 # TYPE pbs_job_last_run_duration_seconds gauge
 pbs_job_last_run_duration_seconds{datastore="backups",id="backups",kind="gc"} 312
@@ -238,6 +269,20 @@ pbs_jobs_failed{kind="verify"} 0
 # HELP pbs_server_info Always 1, with the version of Proxmox Backup Server.
 # TYPE pbs_server_info gauge
 pbs_server_info{version="4.2.8"} 1
+# HELP pbs_subscription_checked_timestamp_seconds When the server last checked its subscription, in seconds since 1970. None for a server with no subscription.
+# TYPE pbs_subscription_checked_timestamp_seconds gauge
+pbs_subscription_checked_timestamp_seconds 9.466668e+08
+# HELP pbs_subscription_next_due_timestamp_seconds When the server's subscription is next to be renewed, in seconds since 1970. None for a server with no subscription.
+# TYPE pbs_subscription_next_due_timestamp_seconds gauge
+pbs_subscription_next_due_timestamp_seconds 9.639648e+08
+# HELP pbs_subscription_status Whether the server's subscription is in each state (1) or not (0): active, new, notfound for a server with none, invalid, expired or suspended.
+# TYPE pbs_subscription_status gauge
+pbs_subscription_status{status="active"} 1
+pbs_subscription_status{status="expired"} 0
+pbs_subscription_status{status="invalid"} 0
+pbs_subscription_status{status="new"} 0
+pbs_subscription_status{status="notfound"} 0
+pbs_subscription_status{status="suspended"} 0
 # HELP pbs_tasks Tasks that ended within the task window, by type and result: ok, warning, error, or unknown for one the server lost track of.
 # TYPE pbs_tasks gauge
 pbs_tasks{result="error",type="backup"} 2
@@ -275,6 +320,26 @@ pbs_tasks_running{type="garbage_collection"} 0
 pbs_tasks_running{type="prunejob"} 0
 pbs_tasks_running{type="syncjob"} 0
 pbs_tasks_running{type="verificationjob"} 1
+# HELP pbs_token_expiry_timestamp_seconds When the token the exporter asks with stops working, in seconds since 1970: when it or its user expires, whichever is first. None for one that never does.
+# TYPE pbs_token_expiry_timestamp_seconds gauge
+pbs_token_expiry_timestamp_seconds 9.544608e+08
+# HELP pbs_traffic_control_burst_in_bytes How much data each traffic control rule lets come in faster than its limit at once. None for a rule that sets none.
+# TYPE pbs_traffic_control_burst_in_bytes gauge
+pbs_traffic_control_burst_in_bytes{rule="offsite"} 2e+08
+# HELP pbs_traffic_control_in_bytes_per_second How fast data is coming in under each traffic control rule now.
+# TYPE pbs_traffic_control_in_bytes_per_second gauge
+pbs_traffic_control_in_bytes_per_second{rule="offsite"} 2e+07
+pbs_traffic_control_in_bytes_per_second{rule="watched"} 0
+# HELP pbs_traffic_control_limit_in_bytes_per_second The fastest each traffic control rule lets data come in. None for a rule that sets no limit.
+# TYPE pbs_traffic_control_limit_in_bytes_per_second gauge
+pbs_traffic_control_limit_in_bytes_per_second{rule="offsite"} 1e+08
+# HELP pbs_traffic_control_limit_out_bytes_per_second The fastest each traffic control rule lets data go out. None for a rule that sets no limit.
+# TYPE pbs_traffic_control_limit_out_bytes_per_second gauge
+pbs_traffic_control_limit_out_bytes_per_second{rule="offsite"} 5e+07
+# HELP pbs_traffic_control_out_bytes_per_second How fast data is going out under each traffic control rule now.
+# TYPE pbs_traffic_control_out_bytes_per_second gauge
+pbs_traffic_control_out_bytes_per_second{rule="offsite"} 3e+06
+pbs_traffic_control_out_bytes_per_second{rule="watched"} 0
 # HELP pbs_up Whether the backup server answered the last time it was asked about itself (1) or not (0).
 # TYPE pbs_up gauge
 pbs_up 1

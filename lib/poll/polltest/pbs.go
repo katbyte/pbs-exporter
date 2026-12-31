@@ -17,10 +17,15 @@ const (
 	Jobs       = "jobs"
 	Tasks      = "tasks"
 	Updates    = "updates"
+
+	Subscription = "subscription"
+	Operations   = "operations"
+	Token        = "token"
+	Traffic      = "traffic"
 )
 
 // Questions is the questions put about each area.
-var Questions = map[poll.Area][]string{poll.AreaSystem: {System}, poll.AreaDatastores: {Datastores}, poll.AreaSnapshots: {Groups}, poll.AreaJobs: {Jobs}, poll.AreaTasks: {Tasks}, poll.AreaUpdates: {Updates}}
+var Questions = map[poll.Area][]string{poll.AreaSystem: {System}, poll.AreaDatastores: {Datastores}, poll.AreaSnapshots: {Groups}, poll.AreaJobs: {Jobs}, poll.AreaTasks: {Tasks}, poll.AreaUpdates: {Updates}, poll.AreaSubscription: {Subscription}, poll.AreaOperations: {Operations}, poll.AreaToken: {Token}, poll.AreaTraffic: {Traffic}}
 
 // PBS answers each question with the value set for it. The zero value is a server with nothing on it; set the fields before it is polled.
 type PBS struct {
@@ -30,6 +35,11 @@ type PBS struct {
 	JobsAnswer       []poll.Job
 	TasksAnswer      poll.Tasks
 	UpdatesAnswer    int
+
+	SubscriptionAnswer poll.Subscription
+	OperationsAnswer   []poll.Operations
+	TokenAnswer        poll.Token
+	TrafficAnswer      []poll.TrafficRule
 
 	// Slow is how long every question takes to answer, or until the context ends if that is sooner.
 	Slow time.Duration
@@ -104,4 +114,20 @@ func (s *PBS) Tasks(ctx context.Context) (poll.Tasks, error) {
 
 func (s *PBS) Updates(ctx context.Context) (int, error) {
 	return s.UpdatesAnswer, s.answer(ctx, Updates)
+}
+
+func (s *PBS) Subscription(ctx context.Context) (poll.Subscription, error) {
+	return s.SubscriptionAnswer, s.answer(ctx, Subscription)
+}
+
+func (s *PBS) Operations(ctx context.Context) ([]poll.Operations, error) {
+	return s.OperationsAnswer, s.answer(ctx, Operations)
+}
+
+func (s *PBS) Token(ctx context.Context) (poll.Token, error) {
+	return s.TokenAnswer, s.answer(ctx, Token)
+}
+
+func (s *PBS) Traffic(ctx context.Context) ([]poll.TrafficRule, error) {
+	return s.TrafficAnswer, s.answer(ctx, Traffic)
 }

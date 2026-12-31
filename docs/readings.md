@@ -13,7 +13,7 @@ Every reading starts `pbs_`. Times are in seconds since 1970. States are spelled
 | `pbs_poll_failures_total` | `poll` | failed polls of each part since start |
 | `pbs_exporter_build_info` | `version`, `commit`, `goversion` | always 1; the version running |
 
-`poll` is the part of the server, named as [the settings](settings.md#what-is-asked-and-how-often) name it: `system`, `datastores`, `snapshots`, `jobs`, `tasks`, `updates`. A part has no `pbs_poll_*` readings until it has been asked once. `--skip poll` leaves them off the page; `pbs_up` stays.
+`poll` is the part of the server, named as [the settings](settings.md#what-is-asked-and-how-often) name it: `system`, `datastores`, `snapshots`, `jobs`, `tasks`, `updates`, `subscription`, `operations`, `token`, `traffic`. A part has no `pbs_poll_*` readings until it has been asked once. `--skip poll` leaves them off the page; `pbs_up` stays.
 
 ## The server
 
@@ -22,6 +22,12 @@ Every reading starts `pbs_`. Times are in seconds since 1970. States are spelled
 | `pbs_server_info` | `version` | always 1; the version, like `4.2.8` |
 | `pbs_certificate_expiry_timestamp_seconds` | | when the certificate it answers with runs out |
 | `pbs_updates_pending` | | updates waiting to be installed, as of the server's own daily check |
+| `pbs_token_expiry_timestamp_seconds` | | when the exporter's token stops working: when it or its user expires, whichever is first; none for one that never does |
+| `pbs_subscription_status` | `status` | 1 for how the subscription stands: `active`, `new`, `notfound`, `invalid`, `expired`, `suspended` |
+| `pbs_subscription_next_due_timestamp_seconds` | | when the subscription is next to be renewed; none without one |
+| `pbs_subscription_checked_timestamp_seconds` | | when the server last checked it; none without one |
+
+`notfound` is a server with no subscription.
 
 ## Datastores
 
@@ -37,6 +43,7 @@ Every reading starts `pbs_`. Times are in seconds since 1970. States are spelled
 | `pbs_datastore_full_timestamp_seconds` | `datastore` | when the server expects it to be full; only while it is filling |
 | `pbs_datastore_groups` | `datastore`, `type` | backup groups, by `vm`, `ct` or `host`; none while it cannot be read |
 | `pbs_datastore_snapshots` | `datastore`, `type` | snapshots kept, by type; none while it cannot be read |
+| `pbs_datastore_active_operations` | `datastore`, `operation` | what is going on in it now: `read`, as a restore does, and `write`, as a backup does |
 
 From the last garbage collection, for a datastore that has had one:
 
@@ -48,6 +55,12 @@ From the last garbage collection, for a datastore that has had one:
 | `pbs_datastore_gc_removed_bytes` | `datastore` | what it gave back |
 | `pbs_datastore_gc_pending_bytes` | `datastore` | what the next one will give back |
 | `pbs_datastore_gc_bad_chunks` | `datastore` | chunks a verify found damaged that are still there |
+| `pbs_datastore_gc_removed_bad_chunks` | `datastore` | damaged chunks it removed |
+| `pbs_datastore_gc_removed_chunks` | `datastore` | how many chunks it removed |
+| `pbs_datastore_gc_pending_chunks` | `datastore` | how many chunks the next one will remove |
+| `pbs_datastore_gc_index_files` | `datastore` | index files it read: one for each archive of each snapshot |
+| `pbs_datastore_gc_cache_hits` | `datastore` | times it met a chunk already marked as in use; only from a server that says |
+| `pbs_datastore_gc_cache_misses` | `datastore` | times it had to mark a chunk as in use; only from a server that says |
 
 ## Backup groups
 
@@ -63,11 +76,12 @@ A group is every snapshot of one guest or host in one namespace. Each reading ha
 | `pbs_group_last_backup_encrypted` | | 1 when every archive in the newest snapshot is encrypted |
 | `pbs_group_snapshots` | `verification` | snapshots kept, by how each verified |
 | `pbs_group_protected_snapshots` | | snapshots protected from pruning |
+| `pbs_group_unfinished_snapshots` | | snapshots whose backup did not finish: still being written, or cut off and left behind |
 | `pbs_group_last_backup_task_failed` | | 1 when the newest backup task to end in the task window failed |
 | `pbs_group_last_backup_task_timestamp_seconds` | | when that task ended |
 | `pbs_group_last_backup_task_duration_seconds` | | how long that task took |
 
-The newest snapshot is the newest that finished. A backup still running is listed by the server as a snapshot, so it is counted in `pbs_group_snapshots` under `none`, and the `last_backup` readings stay with the one before it. A group whose only backup is still running has only its counts.
+The newest snapshot is the newest that finished. A backup still running is listed by the server as a snapshot, so it is counted in `pbs_group_snapshots` under `none` and in `pbs_group_unfinished_snapshots`, and the `last_backup` readings stay with the one before it. One cut off and left behind is counted the same way until it is removed. A group whose only backup is still running has only its counts.
 
 A failed backup leaves no snapshot, so the last three come from the task list. A guest whose backups have never worked has them with an empty `name`. A task the server lost track of, as when it was restarted mid-backup, counts as failed.
 
@@ -97,3 +111,16 @@ While a job runs again, its last-run readings keep what the previous run said.
 | `pbs_tasks` | `type`, `result` | tasks that ended in the task window: `ok`, `warning`, `error`, `unknown` |
 
 `type` is the server's: `backup`, `garbage_collection`, `verificationjob`, `prunejob`, `syncjob`, `reader` and more. Those five are always written, at 0 when there were none.
+
+## Traffic control
+
+One of each for every rule that limits how fast the server sends and takes data. A server with no rules has none.
+
+| Reading | Labels | What it says |
+|---|---|---|
+| `pbs_traffic_control_in_bytes_per_second` | `rule` | how fast data is coming in under the rule now |
+| `pbs_traffic_control_out_bytes_per_second` | `rule` | how fast data is going out under it now |
+| `pbs_traffic_control_limit_in_bytes_per_second` | `rule` | the fastest it lets data come in; none when it sets no limit |
+| `pbs_traffic_control_limit_out_bytes_per_second` | `rule` | the fastest it lets data go out; none when it sets no limit |
+| `pbs_traffic_control_burst_in_bytes` | `rule` | how much may come in faster than the limit at once; none when it sets none |
+| `pbs_traffic_control_burst_out_bytes` | `rule` | how much may go out faster than the limit at once; none when it sets none |

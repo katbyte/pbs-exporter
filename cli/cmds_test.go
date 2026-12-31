@@ -63,6 +63,11 @@ func some() *polltest.PBS {
 		GroupsAnswer:     []poll.Group{{Datastore: "backups", Type: "vm", ID: "100", Name: "web", Snapshots: map[string]int{poll.VerifiedOK: 1}, Newest: poll.Snapshot{At: time.Now(), Verification: poll.VerifiedOK}, Oldest: time.Now()}},
 		JobsAnswer:       []poll.Job{{Kind: poll.GCJob, ID: "backups", Datastore: "backups", Scheduled: true}},
 		TasksAnswer:      poll.Tasks{Running: map[string]int{"backup": 1}},
+
+		SubscriptionAnswer: poll.Subscription{Status: "active"},
+		OperationsAnswer:   []poll.Operations{{Datastore: "backups", Write: 1}},
+		TokenAnswer:        poll.Token{Expires: time.Now().Add(time.Hour)},
+		TrafficAnswer:      []poll.TrafficRule{{Name: "offsite"}},
 	}
 }
 
@@ -191,7 +196,7 @@ func TestPrintWritesThePage(t *testing.T) {
 	}
 
 	// once each, not on a schedule
-	for _, question := range []string{polltest.System, polltest.Datastores, polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates} {
+	for _, question := range []string{polltest.System, polltest.Datastores, polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates, polltest.Subscription, polltest.Operations, polltest.Token, polltest.Traffic} {
 		if pbs.Asked(question) != 1 {
 			t.Errorf("print asked for %s %d times, want once", question, pbs.Asked(question))
 		}
@@ -210,8 +215,10 @@ func TestMetricsAndSkipSayWhatIsAsked(t *testing.T) {
 		unasked []string
 	}{
 		{[]string{"--skip", "snapshots,tasks"}, []string{`pbs_datastore_info{`, `pbs_job_scheduled{`, `pbs_poll_failures_total{poll="jobs"} 0`}, []string{"pbs_group_", "pbs_tasks", `poll="snapshots"`}, []string{polltest.Groups, polltest.Tasks}},
-		{[]string{"--metrics", "datastores"}, []string{`pbs_datastore_info{`, "pbs_server_info"}, []string{"pbs_group_", "pbs_job", "pbs_tasks", "pbs_updates", "pbs_poll_"}, []string{polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates}},
+		{[]string{"--metrics", "datastores"}, []string{`pbs_datastore_info{`, "pbs_server_info"}, []string{"pbs_group_", "pbs_job", "pbs_tasks", "pbs_updates", "pbs_subscription", "pbs_datastore_active_operations", "pbs_token", "pbs_traffic", "pbs_poll_"}, []string{polltest.Groups, polltest.Jobs, polltest.Tasks, polltest.Updates, polltest.Subscription, polltest.Operations, polltest.Token, polltest.Traffic}},
 		{[]string{"--skip", "updates"}, []string{`pbs_datastore_info{`, "pbs_job"}, []string{"pbs_updates_pending", `poll="updates"`}, []string{polltest.Updates}},
+		{[]string{"--skip", "subscription,token"}, []string{`pbs_datastore_active_operations{`, `pbs_traffic_control_in_bytes_per_second{`}, []string{"pbs_subscription", "pbs_token", `poll="token"`}, []string{polltest.Subscription, polltest.Token}},
+		{[]string{"--skip", "operations,traffic"}, []string{`pbs_subscription_status{`, "pbs_token_expiry_timestamp_seconds"}, []string{"pbs_datastore_active_operations", "pbs_traffic", `poll="traffic"`}, []string{polltest.Operations, polltest.Traffic}},
 		{[]string{"--metrics", "datastores,jobs", "--skip", "jobs"}, []string{`pbs_datastore_info{`}, []string{"pbs_job"}, []string{polltest.Jobs}},
 		{[]string{"--metrics", "datastores,poll"}, []string{`pbs_datastore_info{`, `pbs_poll_failures_total{poll="datastores"} 0`, `pbs_poll_failures_total{poll="system"} 0`}, []string{"pbs_job", `poll="jobs"`}, nil},
 		{[]string{"--skip", "poll"}, []string{"pbs_up 1", `pbs_datastore_info{`, "pbs_job"}, []string{"pbs_poll_"}, nil},
@@ -547,6 +554,11 @@ func TestPrintAgainstAServerThatSpeaksTheAPI(t *testing.T) {
 		`pbs_group_last_backup_encrypted{datastore="backups",id="100",name="web",namespace="",type="vm"} 0`,
 		`pbs_group_last_backup_task_duration_seconds{datastore="backups",id="100",name="web",namespace="",type="vm"} 600`,
 		`pbs_updates_pending 2`,
+		`pbs_datastore_gc_removed_chunks{datastore="backups"} 18233`,
+		`pbs_subscription_status{status="active"} 1`,
+		`pbs_datastore_active_operations{datastore="backups",operation="write"} 2`,
+		`pbs_token_expiry_timestamp_seconds 1.7998416e+09`,
+		`pbs_traffic_control_limit_out_bytes_per_second{rule="offsite"} 5.24288e+07`,
 		"pbs_certificate_expiry_timestamp_seconds " + strconv.FormatFloat(float64(s.Certificate().NotAfter.Unix()), 'g', -1, 64),
 	} {
 		if !strings.Contains(page, want) {

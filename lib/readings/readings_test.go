@@ -18,6 +18,7 @@ import (
 const saved = "testdata/page.txt"
 
 const (
+	mb  = int64(1000 * 1000)
 	gib = int64(1) << 30
 	tib = int64(1) << 40
 	day = 24 * time.Hour
@@ -46,6 +47,7 @@ func ran() map[poll.Area]poller.Round {
 // pbs is a server that has answered everything. It has a datastore in use and filling, one on a disk not plugged in, and one in read-only
 // maintenance. Its groups have snapshots verified, failed and never checked, one is in a namespace, one is protected and one encrypted. It has a job
 // of every kind, one running, one with warnings and one failed, a backup that failed for a guest with no snapshot at all, and two updates waiting.
+// It has a subscription, a datastore being read and written, a token that expires, and two traffic control rules.
 func pbs() *fixed {
 	now := time.Now()
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
@@ -53,7 +55,7 @@ func pbs() *fixed {
 	return &fixed{
 		System: answered(poll.System{Version: "4.2.8", CertificateExpires: now.Add(300 * day)}),
 		Datastores: answered([]poll.Datastore{
-			{Name: "backups", Backend: "filesystem", MountStatus: "nonremovable", Maintenance: poll.NoMaintenance, Size: new(16 * tib), Used: new(2 * tib), Available: new(14 * tib), FullAt: now.Add(400 * day), GC: &poll.GC{DiskBytes: 2 * tib, IndexBytes: 31 * tib, DiskChunks: 1650211, RemovedBytes: 48 * gib, PendingBytes: 3 * gib, BadChunks: 2}},
+			{Name: "backups", Backend: "filesystem", MountStatus: "nonremovable", Maintenance: poll.NoMaintenance, Size: new(16 * tib), Used: new(2 * tib), Available: new(14 * tib), FullAt: now.Add(400 * day), GC: &poll.GC{DiskBytes: 2 * tib, IndexBytes: 31 * tib, DiskChunks: 1650211, IndexFiles: 412, RemovedBytes: 48 * gib, PendingBytes: 3 * gib, RemovedChunks: 18233, PendingChunks: 1201, BadChunks: 2, RemovedBad: 1, Cache: &poll.GCCache{Hits: 1200000, Misses: 450211}}},
 			{Name: "usb", Backend: "filesystem", MountStatus: "notmounted", Maintenance: poll.NoMaintenance, Unreadable: true},
 			{Name: "archive", Backend: "filesystem", MountStatus: "nonremovable", Maintenance: "read-only", Size: new(4 * tib), Used: new(3 * tib), Available: new(tib)},
 		}),
@@ -82,7 +84,13 @@ func pbs() *fixed {
 			},
 		}),
 		Updates: answered(2),
-		Rounds:  ran(),
+
+		Subscription: answered(poll.Subscription{Status: "active", NextDue: now.Add(200 * day), Checked: ago(5 * time.Hour)}),
+		Operations:   answered([]poll.Operations{{Datastore: "backups", Read: 1, Write: 2}, {Datastore: "archive"}}),
+		Token:        answered(poll.Token{Expires: now.Add(90 * day)}),
+		Traffic:      answered([]poll.TrafficRule{{Name: "offsite", In: 20 * mb, Out: 3 * mb, LimitIn: new(100 * mb), LimitOut: new(50 * mb), BurstIn: new(200 * mb)}, {Name: "watched"}}),
+
+		Rounds: ran(),
 	}
 }
 
@@ -219,6 +227,12 @@ func TestDatastores(t *testing.T) {
 	is(t, got, "pbs_datastore_info", map[string]string{"datastore": "backups", "backend": "filesystem"}, 1)
 	is(t, got, "pbs_datastore_available_bytes", map[string]string{"datastore": "backups"}, float64(14*tib))
 	is(t, got, "pbs_datastore_gc_bad_chunks", map[string]string{"datastore": "backups"}, 2)
+	is(t, got, "pbs_datastore_gc_removed_bad_chunks", map[string]string{"datastore": "backups"}, 1)
+	is(t, got, "pbs_datastore_gc_index_files", map[string]string{"datastore": "backups"}, 412)
+	is(t, got, "pbs_datastore_gc_removed_chunks", map[string]string{"datastore": "backups"}, 18233)
+	is(t, got, "pbs_datastore_gc_pending_chunks", map[string]string{"datastore": "backups"}, 1201)
+	is(t, got, "pbs_datastore_gc_cache_hits", map[string]string{"datastore": "backups"}, 1200000)
+	is(t, got, "pbs_datastore_gc_cache_misses", map[string]string{"datastore": "backups"}, 450211)
 	is(t, got, "pbs_datastore_mount_status", map[string]string{"datastore": "usb", "status": "notmounted"}, 1)
 	is(t, got, "pbs_datastore_mount_status", map[string]string{"datastore": "usb", "status": "mounted"}, 0)
 	is(t, got, "pbs_datastore_unreadable", map[string]string{"datastore": "usb"}, 1)
@@ -235,6 +249,13 @@ func TestDatastores(t *testing.T) {
 	s := pbs()
 	s.Datastores = answered([]poll.Datastore{{Name: "new", Maintenance: poll.NoMaintenance}})
 	absent(t, write(t, s), "pbs_datastore_mount_status")
+
+	// an older server says nothing of what its garbage collection remembered, and the rest of what it found is still written
+	s = pbs()
+	s.Datastores.Value[0].GC.Cache = nil
+	got = write(t, s)
+	absent(t, got, "pbs_datastore_gc_cache_hits", "pbs_datastore_gc_cache_misses")
+	is(t, got, "pbs_datastore_gc_removed_chunks", map[string]string{"datastore": "backups"}, 18233)
 }
 
 // How many groups and snapshots each datastore keeps, every namespace counted, at 0 for a type it has none of and for a datastore with none at all.
@@ -289,6 +310,7 @@ func TestEachGroupAndItsNewestSnapshot(t *testing.T) {
 	is(t, got, "pbs_group_snapshots", with(web, "verification", "none"), 1)
 	is(t, got, "pbs_group_snapshots", with(web, "verification", "failed"), 0)
 	is(t, got, "pbs_group_protected_snapshots", web, 1)
+	is(t, got, "pbs_group_unfinished_snapshots", web, 0)
 	is(t, got, "pbs_group_last_backup_size_bytes", web, float64(34*gib))
 	is(t, got, "pbs_group_last_backup_verification", with(web, "state", "none"), 1)
 	is(t, got, "pbs_group_last_backup_verification", with(web, "state", "ok"), 0)
@@ -314,10 +336,11 @@ func TestAGroupWithNoFinishedSnapshotSaysNothingOfANewest(t *testing.T) {
 	t.Parallel()
 
 	s := pbs()
-	s.Groups.Value = append(s.Groups.Value, poll.Group{Datastore: "backups", Type: "vm", ID: "103", Snapshots: map[string]int{poll.NotVerified: 1}})
+	s.Groups.Value = append(s.Groups.Value, poll.Group{Datastore: "backups", Type: "vm", ID: "103", Snapshots: map[string]int{poll.NotVerified: 1}, Unfinished: 1})
 
 	got := write(t, s)
 	is(t, got, "pbs_group_snapshots", map[string]string{"datastore": "backups", "id": "103", "verification": "none"}, 1)
+	is(t, got, "pbs_group_unfinished_snapshots", map[string]string{"datastore": "backups", "id": "103"}, 1)
 	is(t, got, "pbs_group_protected_snapshots", map[string]string{"datastore": "backups", "id": "103"}, 0)
 
 	for _, name := range []string{"last_backup_timestamp_seconds", "first_backup_timestamp_seconds", "last_backup_size_bytes", "last_backup_verification", "last_backup_verified_timestamp_seconds", "last_backup_encrypted"} {
@@ -450,6 +473,77 @@ func TestUpdates(t *testing.T) {
 
 	s.Updates = poller.Answer[int]{}
 	absent(t, write(t, s), "pbs_updates_pending")
+}
+
+// How the subscription stands, as one of every state it can be in, and when it is next due and was last checked when the server said.
+func TestTheSubscription(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	got := write(t, s)
+	is(t, got, "pbs_subscription_status", map[string]string{"status": "active"}, 1)
+	is(t, got, "pbs_subscription_status", map[string]string{"status": "notfound"}, 0)
+	is(t, got, "pbs_subscription_status", map[string]string{"status": "expired"}, 0)
+	is(t, got, "pbs_subscription_next_due_timestamp_seconds", nil, seconds(s.Subscription.Value.NextDue))
+	is(t, got, "pbs_subscription_checked_timestamp_seconds", nil, seconds(s.Subscription.Value.Checked))
+
+	// a server with no subscription says so, and has no day one is due
+	s.Subscription = answered(poll.Subscription{Status: "notfound"})
+	got = write(t, s)
+	is(t, got, "pbs_subscription_status", map[string]string{"status": "notfound"}, 1)
+	is(t, got, "pbs_subscription_status", map[string]string{"status": "active"}, 0)
+	absent(t, got, "pbs_subscription_next_due_timestamp_seconds", "pbs_subscription_checked_timestamp_seconds")
+
+	s.Subscription = poller.Answer[poll.Subscription]{}
+	absent(t, write(t, s), "pbs_subscription_")
+}
+
+// The reads and writes going on in each datastore now, 0 among them.
+func TestWhatIsGoingOnInEachDatastore(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	got := write(t, s)
+	is(t, got, "pbs_datastore_active_operations", map[string]string{"datastore": "backups", "operation": "read"}, 1)
+	is(t, got, "pbs_datastore_active_operations", map[string]string{"datastore": "backups", "operation": "write"}, 2)
+	is(t, got, "pbs_datastore_active_operations", map[string]string{"datastore": "archive", "operation": "read"}, 0)
+	is(t, got, "pbs_datastore_active_operations", map[string]string{"datastore": "archive", "operation": "write"}, 0)
+
+	s.Operations = poller.Answer[[]poll.Operations]{}
+	absent(t, write(t, s), "pbs_datastore_active_operations")
+}
+
+// When the token stops working, and nothing for one that never does: an alert on a day that is not coming would never be right.
+func TestWhenTheTokenStopsWorking(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	is(t, write(t, s), "pbs_token_expiry_timestamp_seconds", nil, seconds(s.Token.Value.Expires))
+
+	s.Token = answered(poll.Token{})
+	absent(t, write(t, s), "pbs_token_expiry_timestamp_seconds")
+}
+
+// Each traffic control rule: how fast data moves under it now, and the limits it sets, with none for a limit it does not set.
+func TestTrafficControl(t *testing.T) {
+	t.Parallel()
+
+	s := pbs()
+	got := write(t, s)
+	offsite := map[string]string{"rule": "offsite"}
+	is(t, got, "pbs_traffic_control_in_bytes_per_second", offsite, float64(20*mb))
+	is(t, got, "pbs_traffic_control_out_bytes_per_second", offsite, float64(3*mb))
+	is(t, got, "pbs_traffic_control_limit_in_bytes_per_second", offsite, float64(100*mb))
+	is(t, got, "pbs_traffic_control_limit_out_bytes_per_second", offsite, float64(50*mb))
+	is(t, got, "pbs_traffic_control_burst_in_bytes", offsite, float64(200*mb))
+	absent(t, got, `pbs_traffic_control_burst_out_bytes{rule="offsite"}`)
+
+	// a rule that only watches limits nothing, and still says how fast data moves
+	is(t, got, "pbs_traffic_control_in_bytes_per_second", map[string]string{"rule": "watched"}, 0)
+	absent(t, got, `pbs_traffic_control_limit_in_bytes_per_second{rule="watched"}`, `pbs_traffic_control_limit_out_bytes_per_second{rule="watched"}`)
+
+	s.Traffic = poller.Answer[[]poll.TrafficRule]{}
+	absent(t, write(t, s), "pbs_traffic_control_")
 }
 
 // seconds is a moment as the page writes it.

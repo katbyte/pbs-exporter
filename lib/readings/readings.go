@@ -53,8 +53,16 @@ var (
 	gcPending = reading("datastore_gc_pending_bytes", "What the next garbage collection of each datastore will give back, held until no backup still being written can need it.", "datastore")
 	gcBad     = reading("datastore_gc_bad_chunks", "Chunks of each datastore a verify found damaged that were still there after the last garbage collection.", "datastore")
 
+	gcIndexFiles    = reading("datastore_gc_index_files", "How many index files the last garbage collection of each datastore read: one for each archive of each snapshot.", "datastore")
+	gcRemovedChunks = reading("datastore_gc_removed_chunks", "How many chunks the last garbage collection of each datastore removed.", "datastore")
+	gcPendingChunks = reading("datastore_gc_pending_chunks", "How many chunks the next garbage collection of each datastore will remove.", "datastore")
+	gcRemovedBad    = reading("datastore_gc_removed_bad_chunks", "Chunks of each datastore a verify found damaged that the last garbage collection removed.", "datastore")
+	gcCacheHits     = reading("datastore_gc_cache_hits", "How many times the last garbage collection of each datastore met a chunk it had already marked as in use, and did not mark it again.", "datastore")
+	gcCacheMisses   = reading("datastore_gc_cache_misses", "How many times the last garbage collection of each datastore had to mark a chunk as in use.", "datastore")
+
 	groupSnapshots  = reading("group_snapshots", "Snapshots each backup group keeps, by how each one's last verify went: ok, failed, or none for one never verified.", ofGroup("verification")...)
 	groupProtected  = reading("group_protected_snapshots", "Snapshots each backup group keeps that are protected from pruning.", groupLabels...)
+	groupUnfinished = reading("group_unfinished_snapshots", "Snapshots each backup group keeps whose backup did not finish: still being written, or cut off and left behind.", groupLabels...)
 	groupLast       = reading("group_last_backup_timestamp_seconds", "When the newest snapshot of each backup group was taken, in seconds since 1970.", groupLabels...)
 	groupFirst      = reading("group_first_backup_timestamp_seconds", "When the oldest snapshot each backup group keeps was taken, in seconds since 1970.", groupLabels...)
 	groupLastSize   = reading("group_last_backup_size_bytes", "The size of the newest snapshot of each backup group: every archive in it added up, before chunks are shared.", groupLabels...)
@@ -77,6 +85,21 @@ var (
 
 	tasksRunning = reading("tasks_running", "Tasks running now, by type: backup, garbage_collection, verificationjob and the rest.", "type")
 	tasksEnded   = reading("tasks", "Tasks that ended within the task window, by type and result: ok, warning, error, or unknown for one the server lost track of.", "type", "result")
+
+	subscriptionStatus  = reading("subscription_status", "Whether the server's subscription is in each state (1) or not (0): active, new, notfound for a server with none, invalid, expired or suspended.", "status")
+	subscriptionDue     = reading("subscription_next_due_timestamp_seconds", "When the server's subscription is next to be renewed, in seconds since 1970. None for a server with no subscription.")
+	subscriptionChecked = reading("subscription_checked_timestamp_seconds", "When the server last checked its subscription, in seconds since 1970. None for a server with no subscription.")
+
+	datastoreOperations = reading("datastore_active_operations", "Reads and writes of each datastore going on now, as the server counts them: a backup writes, and a restore reads.", "datastore", "operation")
+
+	tokenExpiry = reading("token_expiry_timestamp_seconds", "When the token the exporter asks with stops working, in seconds since 1970: when it or its user expires, whichever is first. None for one that never does.")
+
+	trafficIn       = reading("traffic_control_in_bytes_per_second", "How fast data is coming in under each traffic control rule now.", "rule")
+	trafficOut      = reading("traffic_control_out_bytes_per_second", "How fast data is going out under each traffic control rule now.", "rule")
+	trafficLimitIn  = reading("traffic_control_limit_in_bytes_per_second", "The fastest each traffic control rule lets data come in. None for a rule that sets no limit.", "rule")
+	trafficLimitOut = reading("traffic_control_limit_out_bytes_per_second", "The fastest each traffic control rule lets data go out. None for a rule that sets no limit.", "rule")
+	trafficBurstIn  = reading("traffic_control_burst_in_bytes", "How much data each traffic control rule lets come in faster than its limit at once. None for a rule that sets none.", "rule")
+	trafficBurstOut = reading("traffic_control_burst_out_bytes", "How much data each traffic control rule lets go out faster than its limit at once. None for a rule that sets none.", "rule")
 )
 
 // taskKinds is the kinds of task every server has, written at 0 when there are none so a dashboard has a line for each.
@@ -115,6 +138,10 @@ func (r *Readings) Collect(ch chan<- prometheus.Metric) {
 	w.jobs(&s)
 	w.tasks(&s)
 	w.updates(&s)
+	w.subscription(&s)
+	w.operations(&s)
+	w.token(&s)
+	w.traffic(&s)
 }
 
 // writer writes the server's readings.
@@ -161,14 +188,23 @@ func (w *writer) datastores(s *poll.State) {
 			w.Gauge(gcRemoved, g.RemovedBytes, d.Name)
 			w.Gauge(gcPending, g.PendingBytes, d.Name)
 			w.Gauge(gcBad, g.BadChunks, d.Name)
+
+			w.Gauge(gcIndexFiles, g.IndexFiles, d.Name)
+			w.Gauge(gcRemovedChunks, g.RemovedChunks, d.Name)
+			w.Gauge(gcPendingChunks, g.PendingChunks, d.Name)
+			w.Gauge(gcRemovedBad, g.RemovedBad, d.Name)
+			if c := g.Cache; c != nil {
+				w.Gauge(gcCacheHits, c.Hits, d.Name)
+				w.Gauge(gcCacheMisses, c.Misses, d.Name)
+			}
 		}
 	}
 }
 
-// size writes a size the server may not have given.
-func (w *writer) size(d *prometheus.Desc, n *int64, datastore string) {
+// size writes a size or a rate the server may not have given, of a datastore or a rule.
+func (w *writer) size(d *prometheus.Desc, n *int64, of string) {
 	if n != nil {
-		w.Gauge(d, *n, datastore)
+		w.Gauge(d, *n, of)
 	}
 }
 
@@ -188,6 +224,7 @@ func (w *writer) groups(s *poll.State) {
 			}
 
 			w.Gauge(groupProtected, g.Protected, labels...)
+			w.Gauge(groupUnfinished, g.Unfinished, labels...)
 
 			// a group whose only backup is still being written has no newest snapshot to say anything of
 			if g.Newest.At.IsZero() {
@@ -307,5 +344,54 @@ func (w *writer) tasks(s *poll.State) {
 func (w *writer) updates(s *poll.State) {
 	if s.Updates.Known() {
 		w.Gauge(updatesPending, s.Updates.Value)
+	}
+}
+
+// subscription is how the server's subscription stands, and when it is next due.
+func (w *writer) subscription(s *poll.State) {
+	if !s.Subscription.Known() {
+		return
+	}
+
+	sub := &s.Subscription.Value
+	w.States(subscriptionStatus, poll.SubscriptionStatuses, sub.Status)
+	w.At(subscriptionDue, sub.NextDue)
+	w.At(subscriptionChecked, sub.Checked)
+}
+
+// operations is how many reads and writes of each datastore are going on now.
+func (w *writer) operations(s *poll.State) {
+	if !s.Operations.Known() {
+		return
+	}
+
+	for _, o := range s.Operations.Value {
+		w.Gauge(datastoreOperations, o.Read, o.Datastore, "read")
+		w.Gauge(datastoreOperations, o.Write, o.Datastore, "write")
+	}
+}
+
+// token is when the token the server is asked with stops working.
+func (w *writer) token(s *poll.State) {
+	if s.Token.Known() {
+		w.At(tokenExpiry, s.Token.Value.Expires)
+	}
+}
+
+// traffic is how fast data moves under each traffic control rule, and the limits the rule sets.
+func (w *writer) traffic(s *poll.State) {
+	if !s.Traffic.Known() {
+		return
+	}
+
+	for i := range s.Traffic.Value {
+		r := &s.Traffic.Value[i]
+
+		w.Gauge(trafficIn, r.In, r.Name)
+		w.Gauge(trafficOut, r.Out, r.Name)
+		w.size(trafficLimitIn, r.LimitIn, r.Name)
+		w.size(trafficLimitOut, r.LimitOut, r.Name)
+		w.size(trafficBurstIn, r.BurstIn, r.Name)
+		w.size(trafficBurstOut, r.BurstOut, r.Name)
 	}
 }

@@ -16,10 +16,10 @@ day=86400
 fingerprint=$(proxmox-backup-manager cert info | sed -n 's/^Fingerprint (sha256): //p')
 export PBS_FINGERPRINT=$fingerprint
 
-# token makes a user and a token of its own, and gives back the token's secret
+# token makes a user and a token of its own, and gives back the token's secret. A third word is when the token expires, in seconds since 1970.
 token() {
 	proxmox-backup-manager user create "$1" >&2
-	proxmox-backup-manager user generate-token "$1" "$2" | sed -n 's/.*"value": *"\([^"]*\)".*/\1/p'
+	proxmox-backup-manager user generate-token "$1" "$2" ${3:+--expire "$3"} | sed -n 's/.*"value": *"\([^"]*\)".*/\1/p'
 }
 
 # grant gives a role on a path to a token and the user it belongs to: a token sees only what its user may see too
@@ -70,8 +70,8 @@ task /config/datastore --name archive --path /datastore/archive --gc-schedule 's
 task /config/datastore --name spare --path /datastore/spare
 task /config/datastore --name parked --path /datastore/parked
 
-say "the exporter's token, with the grants the README gives it"
-secret=$(token metrics@pbs exporter)
+say "the exporter's token, with the grants the README gives it, that expires on the first day of 2099"
+secret=$(token metrics@pbs exporter 4070908800)
 grant / Audit 'metrics@pbs!exporter'
 grant /remote RemoteAudit 'metrics@pbs!exporter'
 
@@ -197,6 +197,9 @@ install -d -o backup -g backup "/datastore/backups/host/laptop/$(when $((now - h
 say "maintenance: one datastore read-only, one offline"
 proxmox-backup-manager datastore update spare --maintenance-mode 'type=read-only,message=moving disks' >&2
 proxmox-backup-manager datastore update parked --maintenance-mode type=offline >&2
+
+say "a traffic control rule, for a network nothing here is on, so nothing is slowed"
+proxmox-backup-manager traffic-control create offsite --network 192.0.2.0/24 --rate-in 100MB --rate-out 50MiB --burst-in 200MB >&2
 
 say "done"
 echo "PBS_EXPORTER_TEST_TOKEN_ID=metrics@pbs!exporter"

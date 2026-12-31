@@ -115,3 +115,45 @@ func fullVersion(version, release string) string {
 
 	return version + "." + release
 }
+
+// date is a day the server gives as 2027-03-01, at its start, and the zero time when it gives none or one that cannot be read.
+func date(day string) time.Time {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return t.UTC()
+}
+
+// byteSize is a size the server gives as a number and a unit, 100 MB or 50 MiB, in bytes: KB, MB and on are thousands, KiB, MiB and on are 1024s,
+// and no unit is bytes. It is nil for none given, and for one that cannot be read.
+func byteSize(size string) *int64 {
+	number := strings.TrimSpace(size)
+	if number == "" {
+		return nil
+	}
+
+	number = strings.TrimRight(number, "bB")
+	base := 1000.0
+	if rest, binary := strings.CutSuffix(number, "i"); binary {
+		number, base = rest, 1024
+	}
+
+	unit := 1.0
+	if n := len(number); n > 0 {
+		if power := strings.IndexByte("kmgtp", number[n-1]|0x20); power >= 0 {
+			number = number[:n-1]
+			for range power + 1 {
+				unit *= base
+			}
+		}
+	}
+
+	value, err := strconv.ParseFloat(strings.TrimSpace(number), 64)
+	if err != nil || value < 0 {
+		return nil
+	}
+
+	return new(int64(value * unit))
+}

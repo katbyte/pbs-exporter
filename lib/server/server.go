@@ -31,6 +31,8 @@ type Options struct {
 	TaskWindow time.Duration
 	// Certificate is the transport under the client that watches the server's certificate, nil for none.
 	Certificate *Certificate
+	// TokenID names the token the client asks with, as user@realm!name, so the server can be asked when it expires.
+	TokenID string
 	// Now is the clock, for a test; nil is the machine's own.
 	Now func() time.Time
 }
@@ -151,7 +153,10 @@ func datastore(name, backend, mount, maintenance string, u *pbs.GetStatusDatasto
 	}
 
 	if g := u.GcStatus; g != nil && g.Upid != "" {
-		d.GC = &poll.GC{DiskBytes: g.DiskBytes, IndexBytes: g.IndexDataBytes, DiskChunks: g.DiskChunks, RemovedBytes: g.RemovedBytes, PendingBytes: g.PendingBytes, BadChunks: g.StillBad}
+		d.GC = &poll.GC{DiskBytes: g.DiskBytes, IndexBytes: g.IndexDataBytes, DiskChunks: g.DiskChunks, IndexFiles: g.IndexFileCount, RemovedBytes: g.RemovedBytes, PendingBytes: g.PendingBytes, RemovedChunks: g.RemovedChunks, PendingChunks: g.PendingChunks, BadChunks: g.StillBad, RemovedBad: g.RemovedBad}
+		if c := g.CacheStats; c != nil {
+			d.GC.Cache = &poll.GCCache{Hits: c.Hits, Misses: c.Misses}
+		}
 	}
 
 	return d
@@ -272,6 +277,8 @@ func gather(store, ns string, snapshots []snapshot) []poll.Group {
 		}
 
 		if !finished(snap) {
+			g.Unfinished++
+
 			continue
 		}
 

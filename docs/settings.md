@@ -60,11 +60,16 @@ Each part of the server is asked about on its own schedule. Three settings chang
 | `jobs` | garbage collection, verify, prune and sync jobs | 1m |
 | `tasks` | tasks running and ended | 1m |
 | `updates` | updates waiting to be installed | 1h |
+| `subscription` | how the subscription stands and when it is due | 1h |
+| `operations` | reads and writes going on in each datastore | 30s |
+| `token` | when the exporter's token expires | 1h |
+| `traffic` | traffic control rules and how fast data moves under each | 30s |
 | `poll` | how the asking of each part goes: `pbs_poll_*` | |
 
 - `system` is always asked about, since it is what says the server is answering.
 - Listing snapshots has the server read every one, so it is asked least often. Raise it on a server with many thousands.
 - The server looks for updates once a day, so asking more often than hourly gains little.
+- `operations` asks once for each datastore. The others ask once or twice in all.
 - `poll` asks the server nothing, so leaving it out changes only the page.
 - A word that names no part, or a time that cannot be read, stops the program at start.
 

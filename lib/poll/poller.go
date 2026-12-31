@@ -19,16 +19,22 @@ type Area string
 // The areas, as the settings name them.
 const (
 	// AreaSystem is the server itself. It is always asked about, since it is what says the server is answering at all.
-	AreaSystem     Area = "system"
-	AreaDatastores Area = "datastores"
-	AreaSnapshots  Area = "snapshots"
-	AreaJobs       Area = "jobs"
-	AreaTasks      Area = "tasks"
-	AreaUpdates    Area = "updates"
+	AreaSystem       Area = "system"
+	AreaDatastores   Area = "datastores"
+	AreaSnapshots    Area = "snapshots"
+	AreaJobs         Area = "jobs"
+	AreaTasks        Area = "tasks"
+	AreaUpdates      Area = "updates"
+	AreaSubscription Area = "subscription"
+	// AreaOperations is the reads and writes going on in each datastore now.
+	AreaOperations Area = "operations"
+	// AreaToken is the token the server is asked with, and AreaTraffic the rules that limit how fast it sends and takes data.
+	AreaToken   Area = "token"
+	AreaTraffic Area = "traffic"
 )
 
 // Areas is every area the settings may leave out, in the order the settings list them.
-var Areas = []Area{AreaDatastores, AreaSnapshots, AreaJobs, AreaTasks, AreaUpdates}
+var Areas = []Area{AreaDatastores, AreaSnapshots, AreaJobs, AreaTasks, AreaUpdates, AreaSubscription, AreaOperations, AreaToken, AreaTraffic}
 
 // Every is every area, the server itself first, in the order the page lists them.
 var Every = append([]Area{AreaSystem}, Areas...)
@@ -39,8 +45,9 @@ type Intervals map[Area]time.Duration
 // DefaultIntervals is how often each area is asked about unless the settings say otherwise. How full a datastore is changes by the minute and is
 // cheap to ask, so it is asked as often as a scrape every 30 seconds reads. Jobs and tasks change when one runs. Listing snapshots has the server
 // read every one of them, and a backup is taken a few times a day at most, so they are asked about less. The server looks for updates once a day.
+// What is going on in a datastore and how fast data moves change by the second, and a subscription and a token run out on a day known long before.
 func DefaultIntervals() Intervals {
-	return Intervals{AreaSystem: 30 * time.Second, AreaDatastores: 30 * time.Second, AreaJobs: time.Minute, AreaTasks: time.Minute, AreaSnapshots: 5 * time.Minute, AreaUpdates: time.Hour}
+	return Intervals{AreaSystem: 30 * time.Second, AreaDatastores: 30 * time.Second, AreaJobs: time.Minute, AreaTasks: time.Minute, AreaSnapshots: 5 * time.Minute, AreaUpdates: time.Hour, AreaSubscription: time.Hour, AreaOperations: 30 * time.Second, AreaToken: time.Hour, AreaTraffic: 30 * time.Second}
 }
 
 // State is what is known of the server: the last good answer to each question, and how the last poll of each area went.
@@ -51,6 +58,11 @@ type State struct {
 	Jobs       poller.Answer[[]Job]
 	Tasks      poller.Answer[Tasks]
 	Updates    poller.Answer[int]
+
+	Subscription poller.Answer[Subscription]
+	Operations   poller.Answer[[]Operations]
+	Token        poller.Answer[Token]
+	Traffic      poller.Answer[[]TrafficRule]
 
 	// Rounds is how the last poll of each area asked about went. An area left out has none.
 	Rounds map[Area]poller.Round
@@ -72,6 +84,11 @@ type Poller struct {
 	jobs       *poller.Kept[[]Job]
 	tasks      *poller.Kept[Tasks]
 	updates    *poller.Kept[int]
+
+	subscription *poller.Kept[Subscription]
+	operations   *poller.Kept[[]Operations]
+	token        *poller.Kept[Token]
+	traffic      *poller.Kept[[]TrafficRule]
 }
 
 // New is a poller for one server that asks about every area but those in skip, each as often as every says. It asks nothing until Run or Poll.
@@ -108,6 +125,14 @@ func (p *Poller) ask(pbs PBS, area Area, s *poller.Schedule[struct{}]) {
 		p.tasks = poller.AskOne(s, "tasks", pbs.Tasks)
 	case AreaUpdates:
 		p.updates = poller.AskOne(s, "updates", pbs.Updates)
+	case AreaSubscription:
+		p.subscription = poller.AskOne(s, "subscription", pbs.Subscription)
+	case AreaOperations:
+		p.operations = poller.AskOne(s, "operations", pbs.Operations)
+	case AreaToken:
+		p.token = poller.AskOne(s, "token", pbs.Token)
+	case AreaTraffic:
+		p.traffic = poller.AskOne(s, "traffic", pbs.Traffic)
 	}
 }
 
@@ -136,5 +161,5 @@ func (p *Poller) State() State {
 		rounds[area] = p.asks.Round("", string(area))
 	}
 
-	return State{System: p.system.Answer(), Datastores: p.datastores.Answer(), Groups: p.groups.Answer(), Jobs: p.jobs.Answer(), Tasks: p.tasks.Answer(), Updates: p.updates.Answer(), Rounds: rounds}
+	return State{System: p.system.Answer(), Datastores: p.datastores.Answer(), Groups: p.groups.Answer(), Jobs: p.jobs.Answer(), Tasks: p.tasks.Answer(), Updates: p.updates.Answer(), Subscription: p.subscription.Answer(), Operations: p.operations.Answer(), Token: p.token.Answer(), Traffic: p.traffic.Answer(), Rounds: rounds}
 }

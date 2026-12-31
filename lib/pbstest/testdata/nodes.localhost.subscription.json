@@ -1,0 +1,12 @@
+{
+ "data": {
+  "status": "active",
+  "productname": "Proxmox Backup Server Community Subscription 1 Year",
+  "key": "pbsc-0000000000",
+  "serverid": "00000000000000000000000000000000",
+  "regdate": "2026-06-30 00:00:00",
+  "nextduedate": "2027-06-30",
+  "checktime": 1797231600,
+  "url": "https://www.proxmox.com/en/proxmox-backup-server/pricing"
+ }
+}

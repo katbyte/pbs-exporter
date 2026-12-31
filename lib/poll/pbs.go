@@ -21,6 +21,13 @@ type PBS interface {
 	Tasks(ctx context.Context) (Tasks, error)
 	// Updates is how many updates to the server's packages wait to be installed, as of its last daily check for them.
 	Updates(ctx context.Context) (int, error)
+	Subscription(ctx context.Context) (Subscription, error)
+	// Operations is how many reads and writes of each datastore are going on now.
+	Operations(ctx context.Context) ([]Operations, error)
+	// Token is the token the server is asked with.
+	Token(ctx context.Context) (Token, error)
+	// Traffic is every rule that limits how fast the server sends and takes data.
+	Traffic(ctx context.Context) ([]TrafficRule, error)
 }
 
 // System is what a server says of itself.
@@ -68,11 +75,25 @@ type GC struct {
 	DiskBytes  int64
 	IndexBytes int64
 	DiskChunks int64
-	// RemovedBytes is what it gave back, and PendingBytes what it will give back next time.
-	RemovedBytes int64
-	PendingBytes int64
-	// BadChunks is chunks a verify found damaged and that are still there.
-	BadChunks int64
+	// IndexFiles is how many index files it read: one for each archive of each snapshot.
+	IndexFiles int64
+	// RemovedBytes is what it gave back, and PendingBytes what it will give back next time. RemovedChunks and PendingChunks are the same in chunks.
+	RemovedBytes  int64
+	PendingBytes  int64
+	RemovedChunks int64
+	PendingChunks int64
+	// BadChunks is chunks a verify found damaged and that are still there, and RemovedBad those it took away.
+	BadChunks  int64
+	RemovedBad int64
+	// Cache is how its memory of chunks already marked did, nil when the server does not say.
+	Cache *GCCache
+}
+
+// GCCache is how a garbage collection's memory of the chunks it had already marked as in use did.
+type GCCache struct {
+	// Hits is how many times a chunk was found there and not marked again, and Misses how many times one had to be marked.
+	Hits   int64
+	Misses int64
 }
 
 // How the last check of a snapshot went, as the page words it.
@@ -99,6 +120,8 @@ type Group struct {
 	Snapshots map[string]int
 	// Protected is how many of them are kept from pruning.
 	Protected int
+	// Unfinished is how many of them did not finish: still being written, or cut off and left behind.
+	Unfinished int
 	// Newest is its newest finished snapshot, and Oldest when its oldest was taken. Both are zero for a group whose only backup is still being
 	// written.
 	Newest Snapshot
@@ -207,4 +230,43 @@ type BackupTask struct {
 	Ended     time.Time
 	// Took is how long it ran.
 	Took time.Duration
+}
+
+// SubscriptionStatuses is every state a subscription can be in, as the server words them: notfound is a server with none.
+var SubscriptionStatuses = []string{"active", "new", "notfound", "invalid", "expired", "suspended"}
+
+// Subscription is the server's subscription to Proxmox's support and its enterprise packages. Its key and the server's ID are not kept.
+type Subscription struct {
+	// Status is one of SubscriptionStatuses.
+	Status string
+	// NextDue is when it is next to be renewed, and Checked when the server last checked it. Each is the zero time when the server does not say.
+	NextDue time.Time
+	Checked time.Time
+}
+
+// Operations is what is going on in one datastore now: a backup or a sync into it writes, and a restore, a verify or a sync out of it reads.
+type Operations struct {
+	Datastore string
+	Read      int64
+	Write     int64
+}
+
+// Token is the token the server is asked with.
+type Token struct {
+	// Expires is when it stops working: when it or the user it belongs to expires, whichever is first, and the zero time when neither does.
+	Expires time.Time
+}
+
+// TrafficRule is one rule that limits how fast the server sends and takes data. Rates are in bytes a second and bursts in bytes.
+type TrafficRule struct {
+	Name string
+	// In and Out are how fast data is coming in and going out under the rule now.
+	In  int64
+	Out int64
+	// LimitIn and LimitOut are the fastest the rule lets each go, and BurstIn and BurstOut how much may go faster than that at once. Each is nil
+	// when the rule sets none.
+	LimitIn  *int64
+	LimitOut *int64
+	BurstIn  *int64
+	BurstOut *int64
 }

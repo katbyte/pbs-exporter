@@ -55,11 +55,12 @@ To run it in Docker, see [`docker-compose.yml`](docker-compose.yml): set the ser
 
 | Area | What you see |
 |---|---|
-| [The server](docs/readings.md#the-server) | whether it answers, its version, when its certificate runs out, and updates waiting |
-| [Datastores](docs/readings.md#datastores) | space, when it will be full, mount and maintenance state, garbage collection |
+| [The server](docs/readings.md#the-server) | whether it answers, its version, when its certificate and the exporter's token run out, updates waiting, and its subscription |
+| [Datastores](docs/readings.md#datastores) | space, when it will be full, mount and maintenance state, garbage collection, and reads and writes going on now |
 | [Backups](docs/readings.md#backup-groups) | per guest: last backup, its size, whether it is encrypted and when and how it last verified, snapshot counts, and how the last backup task went |
 | [Jobs](docs/readings.md#jobs) | garbage collection, verify, prune and sync: last run, result, duration, next run |
 | [Tasks](docs/readings.md#tasks) | running now, and how many ended in each way |
+| [Traffic control](docs/readings.md#traffic-control) | per rule: how fast data moves now, and its limits |
 
 Every reading is listed in [docs/readings.md](docs/readings.md).
 

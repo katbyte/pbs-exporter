@@ -366,6 +366,8 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		{"pbs_group_snapshots", with(laptop, "verification", "ok"), 1},
 		{"pbs_group_snapshots", with(laptop, "verification", "none"), 1},
 		{"pbs_group_last_backup_verification", with(laptop, "state", "ok"), 1},
+		{"pbs_group_unfinished_snapshots", laptop, 1},
+		{"pbs_group_unfinished_snapshots", web, 0},
 
 		// a guest never backed up: its one backup was cut off, so it has no snapshot and no name
 		{"pbs_group_last_backup_task_failed", with(never, "name", ""), 1},
@@ -432,6 +434,17 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 		t.Errorf("pbs_job_last_run_warnings of the gc of backups = %v (one reading: %t), want its warnings", got, ok)
 	}
 
+	// it read the index files of the backups there, and says how many chunks it removed and left for next time, none included
+	if got, ok := metricstest.One(t, page, "pbs_datastore_gc_index_files", map[string]string{"datastore": "backups"}); !ok || got < 1 {
+		t.Errorf("pbs_datastore_gc_index_files of backups = %v (one reading: %t), want the index files it read", got, ok)
+	}
+
+	for _, name := range []string{"pbs_datastore_gc_removed_chunks", "pbs_datastore_gc_pending_chunks", "pbs_datastore_gc_removed_bad_chunks"} {
+		if got, ok := metricstest.One(t, page, name, map[string]string{"datastore": "backups"}); !ok || got < 0 {
+			t.Errorf("%s of backups = %v (one reading: %t), want a count", name, got, ok)
+		}
+	}
+
 	// a job never run has no last run, and one turned off no next run
 	for _, name := range []string{"pbs_job_last_run_failed", "pbs_job_last_run_timestamp_seconds", "pbs_job_next_run_timestamp_seconds"} {
 		if got, ok := metricstest.One(t, page, name, job("prune", "prune-archive")); ok {
@@ -441,6 +454,41 @@ func TestTheFurnishedServerIsOnThePage(t *testing.T) {
 
 	if got, ok := metricstest.One(t, page, "pbs_tasks", map[string]string{"type": "backup", "result": "error"}); !ok || got < 2 {
 		t.Errorf("%v failed backups on the page, want the two that were cut off", got)
+	}
+
+	offsite := map[string]string{"rule": "offsite"}
+	for _, r := range []struct {
+		name string
+		with map[string]string
+		want float64
+	}{
+		// a server with no subscription
+		{"pbs_subscription_status", map[string]string{"status": "notfound"}, 1},
+		{"pbs_subscription_status", map[string]string{"status": "active"}, 0},
+
+		// the token was made to expire on the first day of 2099, and its user never
+		{"pbs_token_expiry_timestamp_seconds", nil, 4070908800},
+
+		// a rule set in units of a thousand and of 1024, with a burst one way only
+		{"pbs_traffic_control_limit_in_bytes_per_second", offsite, 100_000_000},
+		{"pbs_traffic_control_limit_out_bytes_per_second", offsite, 50 << 20},
+		{"pbs_traffic_control_burst_in_bytes", offsite, 200_000_000},
+		{"pbs_traffic_control_in_bytes_per_second", offsite, 0},
+		{"pbs_traffic_control_out_bytes_per_second", offsite, 0},
+
+		// nothing is being backed up or restored once the server is furnished
+		{"pbs_datastore_active_operations", map[string]string{"datastore": "backups", "operation": "read"}, 0},
+		{"pbs_datastore_active_operations", map[string]string{"datastore": "backups", "operation": "write"}, 0},
+	} {
+		if got, ok := metricstest.One(t, page, r.name, r.with); !ok || got != r.want {
+			t.Errorf("%s%v = %v (one reading: %t), want %v", r.name, r.with, got, ok, r.want)
+		}
+	}
+
+	for _, name := range []string{"pbs_subscription_next_due_timestamp_seconds", "pbs_traffic_control_burst_out_bytes"} {
+		if got := metricstest.Readings(t, page, name); len(got) != 0 {
+			t.Errorf("%s = %+v, want none: there is no subscription to be due, and the rule sets no burst out", name, got)
+		}
 	}
 
 	if t.Failed() {

@@ -130,3 +130,47 @@ func TestAVersionIsWrittenWhole(t *testing.T) {
 		}
 	}
 }
+
+// A size is read in bytes whichever unit the server gives it in: thousands for KB and on, 1024s for KiB and on.
+func TestASizeIsReadInBytes(t *testing.T) {
+	t.Parallel()
+
+	for size, want := range map[string]int64{
+		"0":       0,
+		"512":     512,
+		"512 B":   512,
+		"100 MB":  100_000_000,
+		"100MB":   100_000_000,
+		"50 MiB":  50 << 20,
+		"1.5 GiB": 3 << 29,
+		"2 KB":    2000,
+		"2k":      2000,
+		"3 TiB":   3 << 40,
+		"1 PB":    1_000_000_000_000_000,
+	} {
+		if got := byteSize(size); got == nil || *got != want {
+			t.Errorf("%q is read as %v, not %d", size, got, want)
+		}
+	}
+
+	for _, size := range []string{"", " ", "fast", "MB", "-1 MB", "1 XB"} {
+		if got := byteSize(size); got != nil {
+			t.Errorf("%q was read as a size: %d", size, *got)
+		}
+	}
+}
+
+// A day is read as its start, and one that is not a day as no time at all.
+func TestADayIsReadAsItsStart(t *testing.T) {
+	t.Parallel()
+
+	if got, want := date("2027-06-30"), time.Date(2027, 6, 30, 0, 0, 0, 0, time.UTC); !got.Equal(want) {
+		t.Errorf("read as %s, not %s", got, want)
+	}
+
+	for _, day := range []string{"", "soon", "2027-13-40"} {
+		if got := date(day); !got.IsZero() {
+			t.Errorf("%q was read as %s", day, got)
+		}
+	}
+}

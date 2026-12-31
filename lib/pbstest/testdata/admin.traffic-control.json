@@ -1,0 +1,23 @@
+{
+ "data": [
+  {
+   "name": "offsite",
+   "network": [
+    "192.0.2.0/24"
+   ],
+   "rate-in": "100 MB",
+   "rate-out": "50 MiB",
+   "burst-in": "200 MB",
+   "cur-rate-in": 20000000,
+   "cur-rate-out": 3000000
+  },
+  {
+   "name": "watched",
+   "network": [
+    "198.51.100.0/24"
+   ],
+   "cur-rate-in": 0,
+   "cur-rate-out": 0
+  }
+ ]
+}

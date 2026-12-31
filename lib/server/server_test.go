@@ -34,7 +34,7 @@ func ago(d time.Duration) time.Time { return now.Add(-d) }
 func stood(t *testing.T, s *pbstest.Server) *server.Server {
 	t.Helper()
 
-	return server.New(asking(t, s), server.Options{Now: func() time.Time { return now }})
+	return server.New(asking(t, s), server.Options{TokenID: pbstest.TokenID, Now: func() time.Time { return now }})
 }
 
 // asking is pbs-mcp's client of the stand-in, which knows it by its fingerprint.
@@ -158,6 +158,14 @@ func TestDatastores(t *testing.T) {
 	same(t, "it is readable", backups.Unreadable, false)
 	if g := backups.GC; g == nil || g.IndexBytes != 31*tib || g.RemovedBytes != 48*gib || g.PendingBytes != 3*gib || g.BadChunks != 2 || g.DiskChunks != 1650211 {
 		t.Errorf("its garbage collection: %+v", g)
+	}
+
+	if g := backups.GC; g == nil || g.IndexFiles != 412 || g.RemovedChunks != 18233 || g.PendingChunks != 1201 || g.RemovedBad != 0 {
+		t.Errorf("its garbage collection, in files and chunks: %+v", g)
+	}
+
+	if g := backups.GC; g == nil || g.Cache == nil || g.Cache.Hits != 1200000 || g.Cache.Misses != 450211 {
+		t.Errorf("its garbage collection's memory of chunks already marked: %+v", g)
 	}
 
 	same(t, "a datastore not mounted", usb.MountStatus, "notmounted")
@@ -292,6 +300,7 @@ func TestABackupStillBeingWrittenIsCountedAndIsNotTheNewest(t *testing.T) {
 
 	one := groups["1"]
 	same(t, "snapshots, the one being written counted", one.Count(), 2)
+	same(t, "of which not finished", one.Unfinished, 1)
 	same(t, "the newest is the finished one", one.Newest.At, time.Unix(100, 0).UTC())
 	same(t, "which is encrypted", one.Newest.Encrypted, true)
 	same(t, "the oldest", one.Oldest, time.Unix(100, 0).UTC())
@@ -299,6 +308,7 @@ func TestABackupStillBeingWrittenIsCountedAndIsNotTheNewest(t *testing.T) {
 
 	two := groups["2"]
 	same(t, "snapshots of a group with none finished", two.Count(), 1)
+	same(t, "of which not finished", two.Unfinished, 1)
 	same(t, "it has no newest", two.Newest.At.IsZero(), true)
 	same(t, "and no oldest", two.Oldest.IsZero(), true)
 }
@@ -623,6 +633,12 @@ func TestAQuestionThatFailsSaysSo(t *testing.T) {
 		"admin/prune":                func(ctx context.Context, s *server.Server) error { _, err := s.Jobs(ctx); return err },
 		"nodes/localhost/tasks":      func(ctx context.Context, s *server.Server) error { _, err := s.Tasks(ctx); return err },
 		"nodes/localhost/apt/update": func(ctx context.Context, s *server.Server) error { _, err := s.Updates(ctx); return err },
+
+		"nodes/localhost/subscription":            func(ctx context.Context, s *server.Server) error { _, err := s.Subscription(ctx); return err },
+		"admin/datastore/usb/active-operations":   func(ctx context.Context, s *server.Server) error { _, err := s.Operations(ctx); return err },
+		"access/users/metrics@pbs/token/exporter": func(ctx context.Context, s *server.Server) error { _, err := s.Token(ctx); return err },
+		"access/users/metrics@pbs":                func(ctx context.Context, s *server.Server) error { _, err := s.Token(ctx); return err },
+		"admin/traffic-control":                   func(ctx context.Context, s *server.Server) error { _, err := s.Traffic(ctx); return err },
 	} {
 		s := pbstest.New(t)
 		s.Fail(path, http.StatusForbidden)
@@ -631,4 +647,124 @@ func TestAQuestionThatFailsSaysSo(t *testing.T) {
 			t.Errorf("%s failed and nothing was said", path)
 		}
 	}
+}
+
+// How the subscription stands, when it is next due and when the server last checked it. A server with none says so, and gives no day.
+func TestSubscription(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	got, err := stood(t, s).Subscription(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "the subscription", got, poll.Subscription{Status: "active", NextDue: time.Date(2027, 6, 30, 0, 0, 0, 0, time.UTC), Checked: ago(5 * time.Hour)})
+	same(t, "asked", strings.Join(s.Paths(), " "), "nodes/localhost/subscription")
+
+	s.Answer("nodes/localhost/subscription", `{"data":{"message":"There is no subscription key","serverid":"00000000000000000000000000000000","status":"notfound","url":"https://www.proxmox.com/en/proxmox-backup-server/pricing"}}`)
+	got, err = stood(t, s).Subscription(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "a server with none", got, poll.Subscription{Status: "notfound"})
+}
+
+// What is going on in every datastore now. One that cannot say costs only its own, and the error says which it was.
+func TestOperations(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	got, err := stood(t, s).Operations(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 3 {
+		t.Fatalf("%d datastores: %+v", len(got), got)
+	}
+
+	same(t, "one in use", got[0], poll.Operations{Datastore: "backups", Read: 1, Write: 2})
+	same(t, "one idle", got[2], poll.Operations{Datastore: "archive"})
+
+	s.Fail("admin/datastore/usb/active-operations", http.StatusInternalServerError)
+	got, err = stood(t, s).Operations(t.Context())
+	if err == nil {
+		t.Fatal("no error said")
+	}
+
+	same(t, "datastores kept", len(got), 2)
+	if !strings.Contains(err.Error(), "datastore usb") || !strings.Contains(err.Error(), "500") {
+		t.Errorf("the error does not say which datastore failed, or how: %v", err)
+	}
+}
+
+// The token stops working when it expires or when its user does, whichever is first, and never when neither does.
+func TestWhenTheTokenStopsWorking(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	got, err := stood(t, s).Token(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "its user expires first", got.Expires, now.Add(30*day))
+	same(t, "asked", strings.Join(s.Paths(), " "), "access/users/metrics@pbs/token/exporter access/users/metrics@pbs")
+
+	s.Answer("access/users/metrics@pbs", `{"data":{"userid":"metrics@pbs"}}`)
+	got, err = stood(t, s).Token(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "only the token expires", got.Expires, now.Add(90*day))
+
+	s.Answer("access/users/metrics@pbs/token/exporter", `{"data":{"tokenid":"metrics@pbs!exporter"}}`)
+	got, err = stood(t, s).Token(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same(t, "neither expires", got.Expires.IsZero(), true)
+}
+
+// A token named without its user cannot be asked about, and the error does not repeat the name.
+func TestATokenNamedWithoutItsUserCannotBeAskedAbout(t *testing.T) {
+	t.Parallel()
+
+	s := pbstest.New(t)
+	_, err := server.New(asking(t, s), server.Options{TokenID: "exporter"}).Token(t.Context())
+	if err == nil || strings.Contains(err.Error(), "exporter") {
+		t.Errorf("the error: %v", err)
+	}
+
+	same(t, "asked", len(s.Paths()), 0)
+}
+
+// Every traffic control rule: how fast data moves under it now, and its limits in bytes, whichever units it was set in.
+func TestTrafficControl(t *testing.T) {
+	t.Parallel()
+
+	got, err := stood(t, pbstest.New(t)).Traffic(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 2 {
+		t.Fatalf("%d rules: %+v", len(got), got)
+	}
+
+	offsite := got[0]
+	same(t, "the first", offsite.Name, "offsite")
+	same(t, "coming in now", offsite.In, 20_000_000)
+	same(t, "going out now", offsite.Out, 3_000_000)
+	same(t, "its limit in", size(offsite.LimitIn), "100000000")
+	same(t, "its limit out", size(offsite.LimitOut), strconv.FormatInt(50<<20, 10))
+	same(t, "its burst in", size(offsite.BurstIn), "200000000")
+	same(t, "it sets no burst out", size(offsite.BurstOut), "none")
+
+	watched := got[1]
+	same(t, "a rule that only watches", size(watched.LimitIn)+size(watched.LimitOut)+size(watched.BurstIn)+size(watched.BurstOut), "nonenonenonenone")
 }
