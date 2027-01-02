@@ -23,6 +23,13 @@ go install github.com/katbyte/pbs-exporter@latest
 brew install katbyte/tap/pbs-exporter
 ```
 
+Every release is signed with cosign and carries a record of how it was built. To check a download, or the image:
+
+```bash
+gh attestation verify pbs-exporter_*_linux_amd64.tar.gz --repo katbyte/pbs-exporter
+gh attestation verify oci://ghcr.io/katbyte/pbs-exporter:latest --repo katbyte/pbs-exporter
+```
+
 ## Quick start
 
 1. On the server, make a user and a token for it, and give both the Audit role on `/` and RemoteAudit on `/remote`:
